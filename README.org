@@ -219,4 +219,3 @@ Aufnahmen (=bench/aufnahmen/aufnahme-NN.wav=) sind nicht im Repo.
 
 - Parakeet TDT 0.6B v3: CC BY 4.0 (NVIDIA)
 - Whisper large-v3-turbo: MIT (OpenAI)
-- Orukeet (nur Benchmark): CC BY-SA 4.0

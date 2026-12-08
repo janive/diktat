@@ -17,6 +17,10 @@ Ablauf:
        - WER norm: kleingeschrieben, ohne Satzzeichen, Zahlen ausgeschrieben
        - WER roh:  mit Groß-/Kleinschreibung und Satzzeichen (als eigene Tokens)
 
+Orukeet r3 (sherpa-onnx) war im Vergleich vom 2026-12-08 dabei (siehe
+ergebnisse.org) und ist danach entfernt worden, weil es auf Deutsch
+schlechter als Parakeet abschnitt.
+
 Aufruf (mit dem venv):
   ~/.local/share/diktat/venv/bin/python bench/vergleich.py            # alles
   ~/.local/share/diktat/venv/bin/python bench/vergleich.py --nur-bericht
@@ -52,7 +56,6 @@ RATE = 16000
 
 KANDIDATEN = {
     "parakeet": "Parakeet TDT 0.6B v3 INT8 (onnx-asr)",
-    "orukeet": "Orukeet r3 INT8 (sherpa-onnx)",
     "whisper": "Whisper large-v3-turbo q8_0 (whisper.cpp)",
 }
 
@@ -109,26 +112,6 @@ def lade_parakeet():
     return erkenne
 
 
-def lade_orukeet():
-    import sherpa_onnx
-    d = MODELLE / "sherpa-onnx-orukeet-v0.1.0-int8"
-    rec = sherpa_onnx.OfflineRecognizer.from_transducer(
-        encoder=str(d / "encoder.int8.onnx"),
-        decoder=str(d / "decoder.int8.onnx"),
-        joiner=str(d / "joiner.int8.onnx"),
-        tokens=str(d / "tokens.txt"),
-        model_type="nemo_transducer", sample_rate=RATE, feature_dim=128,
-        decoding_method="greedy_search", provider="cpu", num_threads=THREADS)
-
-    def erkenne(wav: Path) -> str:
-        samples, rate = sf.read(wav, dtype="float32")
-        stream = rec.create_stream()
-        stream.accept_waveform(rate, samples)
-        rec.decode_stream(stream)
-        return stream.result.text
-    return erkenne
-
-
 def lade_whisper():
     """whisper.cpp lädt das Modell bei jedem Aufruf neu. Als Rechenzeit zählt
     daher die von whisper.cpp gemeldete Gesamtzeit minus Ladezeit."""
@@ -151,8 +134,7 @@ def lade_whisper():
 
 def worker(name: str):
     t0 = time.perf_counter()
-    erkenne = {"parakeet": lade_parakeet, "orukeet": lade_orukeet,
-               "whisper": lade_whisper}[name]()
+    erkenne = {"parakeet": lade_parakeet, "whisper": lade_whisper}[name]()
     ladezeit = time.perf_counter() - t0
 
     dateien = sorted(NORMALISIERT.glob("aufnahme-*.wav"))

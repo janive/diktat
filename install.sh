@@ -4,7 +4,7 @@
 #   ./install.sh                 Parakeet (Standard)
 #   ./install.sh --mit-whisper   zusätzlich whisper.cpp bauen + Whisper-Modell
 #   ./install.sh --mit-bench     zusätzlich alles für bench/vergleich.py
-#                                (Whisper, Orukeet, jiwer, num2words, sherpa-onnx)
+#                                (Whisper, jiwer, num2words)
 #
 # Mehrfaches Ausführen ist unbedenklich: Vorhandenes wird geprüft, nicht neu
 # geladen. Systempakete (einmalig, mit sudo):
@@ -24,7 +24,6 @@ UNITS=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
 PARAKEET_REV=8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce
 WHISPER_REV=5359861c739e955e79d9a303bcbc70fb988958b1
 WHISPER_CPP_REV=45acbbae461c975622bdb6093176b6ddabd1b9ff
-ORUKEET_REV=55a984d46f68323301837194ce647c702f55facc
 SILERO_REV=3f6fc3744b9720716e2db68232fedb082c5d03dc
 
 MIT_WHISPER=0
@@ -104,22 +103,6 @@ if (( MIT_WHISPER )); then
     lade "https://huggingface.co/ggerganov/whisper.cpp/resolve/$WHISPER_REV/ggml-large-v3-turbo-q8_0.bin" \
          "$MODELLE/whisper/ggml-large-v3-turbo-q8_0.bin" \
          317eb69c11673c9de1e1f0d459b253999804ec71ac4c23c17ecf5fbe24e259a1
-fi
-
-if (( MIT_BENCH )); then
-    schritt "Modell Orukeet r3 INT8 für den Benchmark (ca. 490 MB)"
-    O=$MODELLE/sherpa-onnx-orukeet-v0.1.0-int8
-    if [[ ! -f $O/encoder.int8.onnx ]]; then
-        A=$MODELLE/orukeet.tar.bz2
-        lade "https://huggingface.co/oruk/orukeet/resolve/$ORUKEET_REV/onnx/sherpa-onnx-orukeet-v0.1.0-int8.tar.bz2" \
-             "$A" f9191f30178cc9122ce2f023bf9fefafc822028307b0efa4caff645ba3fe8d0a
-        if tar -tjf "$A" | grep -qv '^sherpa-onnx-orukeet-v0.1.0-int8/'; then
-            echo "Archiv enthält unerwartete Pfade, Abbruch" >&2; exit 1
-        fi
-        tar -xjf "$A" -C "$MODELLE" && rm "$A"
-    else
-        echo "   vorhanden"
-    fi
 fi
 
 schritt "Konfiguration"

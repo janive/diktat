@@ -1,4 +1,3 @@
 # Zusätzlich für den Modellvergleich (bench/vergleich.py)
 jiwer==4.0.0
 num2words==0.5.14
-sherpa-onnx==1.13.4

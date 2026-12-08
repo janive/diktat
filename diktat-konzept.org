@@ -115,7 +115,8 @@ INT8 (onnx-asr)* wird Standard-Backend.
   (30-s-Fenster) und verfehlt damit das 1,5-s-Kriterium für Push-to-Talk.
   Bleibt als wählbares Backend, z. B. für Dateien und Neuerkennung von
   Sicherungen.
-- Orukeet ist auf Deutsch schlechter als Parakeet und entfällt.
+- Orukeet ist auf Deutsch schlechter als Parakeet und entfällt (Modell und
+  sherpa-onnx am 2026-12-08 entfernt, auch aus Benchmark und install.sh).
 - Wiederkehrende Fehler aller Modelle (kanshi, fuzzel, mako, Btrfs, Sacha,
   Emacs) gehören in die Korrekturliste (Stufe 3).
 - Tatsächliche Aufnahmegeräte: 01–10a HyperX Cloud III (125 %), 10b
