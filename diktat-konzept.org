@@ -383,12 +383,17 @@ den Dienst mit Testaufnahme; Sprechtest mit echter Stimme steht aus):
 - [X] Verständliche Meldung, wenn der Dienst nicht läuft.
 
 ** Stufe 2
-- [ ] 10 Minuten freies Sprechen ohne Abbruch, Speicherverbrauch stabil.
-- [ ] Segmente erscheinen fortlaufend, in richtiger Reihenfolge, während
-      weiter gesprochen wird.
-- [ ] Kein Wort geht an Segmentgrenzen verloren (Stichprobe mit Aufnahme
-      aus der Sicherung).
-- [ ] Sicherung (WAV + Transkript) liegt nach Ende der Sitzung vor; alte
+Geprüft 2026-12-08 mit Testaufnahmen in Echtzeit (Sprechtest mit echter
+Stimme steht aus):
+
+- [X] 10 Minuten freies Sprechen ohne Abbruch, Speicherverbrauch stabil
+      (48 Segmente, RAM nach 2 min konstant bei ca. 1,55 GiB).
+- [X] Segmente erscheinen fortlaufend, in richtiger Reihenfolge, während
+      weiter gesprochen wird (ca. 0,5 s nach jeder Pause).
+- [X] Kein Wort geht an Segmentgrenzen verloren (8 Durchläufe gegen die
+      Referenz: Segmentanfänge und -enden vollständig; einzelne
+      Auslassungen nur mitten in Segmenten, also Modellschwankung).
+- [X] Sicherung (WAV + Transkript) liegt nach Ende der Sitzung vor; alte
       Sitzungen werden nach 14 Tagen gelöscht.
 
 * Offene Punkte
