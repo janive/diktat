@@ -100,9 +100,16 @@ Einfügen bekommen und verändert zurückgeben:
 [[file:config.example.toml][config.example.toml]]. Die wichtigsten Werte:
 
 - =aufnahme.geraet= :: Teil des Gerätenamens, Standard ="HyperX Cloud III"=.
-  Der Dienst nimmt immer von diesem Gerät auf, unabhängig vom
-  PipeWire-Standardgerät. Ist es nicht angeschlossen, kommt eine
-  Fehlermeldung mit der Liste der verfügbaren Geräte. =""= = Standardgerät.
+  Ist es da, nimmt der Dienst immer davon auf, unabhängig vom
+  PipeWire-Standardgerät. =""= = immer das Standardgerät.
+- =aufnahme.ausweichen= :: Ist das Wunschgerät nicht verfügbar (Laptop nicht
+  am Dock), nimmt der Dienst das in pavucontrol eingestellte Standardgerät
+  und Emacs zeigt einen Hinweis. Mit =false= gibt es stattdessen eine
+  Fehlermeldung mit der Liste der verfügbaren Geräte.
+- =aufnahme.stille_dbfs= :: Bleibt eine Aufnahme darunter (Standard −50
+  dBFS), wird nichts erkannt und Emacs meldet »Mikrofon liefert nur Stille«.
+  Typischer Fall: Funk-Headset hat sich abgeschaltet, der Dongle ist aber
+  noch da.
 - =dienst.backend= :: ="parakeet"= oder ="whisper"= (genauer, aber 6–8 s je
   Satz).
 - =normalisierung= :: Hochpass 60 Hz (entfernt Gleichanteil), Verstärkung
@@ -121,9 +128,10 @@ journalctl --user -u diktatd -f
 - »diktatd ist nicht erreichbar« :: =systemctl --user start diktatd.socket=
 - »Aufnahmegerät … nicht gefunden« :: Headset an? Name in der Meldung prüfen
   und ggf. =aufnahme.geraet= anpassen.
-- Text bleibt leer :: Im Journal steht pro Aufnahme der gemessene
-  Sprachpegel (=sprache_vorher_db=). Werte um −240 dB bedeuten digitale
-  Stille – Mikrofon stummgeschaltet?
+- »Mikrofon liefert nur Stille« :: Headset eingeschaltet? Mikrofon am
+  Headset stummgeschaltet? Ein abgeschaltetes Funk-Headset bleibt über den
+  Dongle als Gerät sichtbar, liefert aber nur Nullen – dagegen hilft auch
+  das Ausweichen nicht.
 
 Test ohne Mikrofon: Mit =DIKTAT_TEST_WAV=datei.wav= gesetzt spielt der Dienst
 statt =pw-record= diese Datei in Echtzeit ab:

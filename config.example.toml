@@ -16,6 +16,12 @@ leerlauf_min = 30
 #   pw-dump | grep -A3 '"Audio/Source"' | grep node.description
 # oder in pavucontrol unter »Eingabegeräte«. Leer ("") = PipeWire-Standardgerät.
 geraet = "HyperX Cloud III"
+# Ist das Gerät nicht verfügbar (z. B. Laptop nicht am Dock), das in
+# pavucontrol eingestellte Standardgerät nehmen. false = Fehlermeldung.
+ausweichen = true
+# Bleibt der höchste Ausschlag einer Aufnahme unter diesem Wert, gilt sie als
+# stumm (Headset aus, Mikrofon stummgeschaltet): keine Erkennung, Warnung.
+stille_dbfs = -50.0
 # Nach dem Stopp noch so lange weiter aufnehmen (letzte Silbe).
 nachlauf_ms = 200
 

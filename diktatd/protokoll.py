@@ -10,13 +10,18 @@ Befehle (Emacs -> Dienst):
 
 Ereignisse (Dienst -> Emacs):
   {"event": "bereit", "backend": "..."}       nach dem Verbinden
-  {"event": "aufnahme"}                        Aufnahme läuft
+  {"event": "aufnahme", "geraet": "...", "hinweis": "..."}
+                                               Aufnahme läuft; »hinweis« nur,
+                                               wenn auf das Standardgerät
+                                               ausgewichen wurde
   {"event": "erkenne"}                         Aufnahme beendet, Erkennung läuft
   {"event": "segment", "nr": 1, "text": "..."}
   {"event": "fertig"}                          Sitzung abgeschlossen
   {"event": "abgebrochen"}                     Sitzung verworfen, kein Text
   {"event": "status", "zustand": "...", ...}   Antwort auf "status"
-  {"event": "fehler", "meldung": "..."}
+  {"event": "fehler", "meldung": "..."}       auch bei stummer Aufnahme;
+                                               während »erkenne« folgt danach
+                                               noch »fertig«
 """
 
 import json

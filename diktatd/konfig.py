@@ -23,6 +23,12 @@ STANDARD = {
         # Teil des Gerätenamens (pw-dump: node.description oder node.name).
         # Leer = PipeWire-Standardgerät.
         "geraet": "HyperX Cloud III",
+        # Ist das Gerät nicht da (z. B. Laptop nicht am Dock), das
+        # PipeWire-Standardgerät nehmen statt einen Fehler zu melden.
+        "ausweichen": True,
+        # Liegt der höchste Ausschlag einer Aufnahme darunter, gilt sie als
+        # stumm: keine Erkennung, stattdessen eine Warnung an Emacs.
+        "stille_dbfs": -50.0,
         # Nach »stop« noch so lange weiter aufnehmen, damit die letzte Silbe
         # nicht abgeschnitten wird (man drückt oft schon beim letzten Wort).
         "nachlauf_ms": 200,

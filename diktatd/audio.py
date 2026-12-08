@@ -82,28 +82,48 @@ class GeraetFehler(Exception):
     pass
 
 
-async def finde_geraet(suchbegriff: str) -> str | None:
-    """node.name der ersten Audioquelle, deren Name oder Beschreibung den
-    Suchbegriff enthält (Groß-/Kleinschreibung egal). Leerer Suchbegriff:
-    None, d. h. PipeWire-Standardgerät."""
-    if not suchbegriff:
-        return None
+async def finde_geraet(suchbegriff: str, ausweichen: bool) -> tuple[str | None, str, bool]:
+    """Aufnahmegerät bestimmen. Gibt (ziel, beschreibung, ausgewichen) zurück.
+
+    ziel ist der node.name der ersten Audioquelle, deren Name oder
+    Beschreibung den Suchbegriff enthält (Groß-/Kleinschreibung egal), oder
+    None für das PipeWire-Standardgerät (das in pavucontrol markierte).
+    Wird das Wunschgerät nicht gefunden, nimmt die Funktion bei
+    ausweichen=True das Standardgerät, sonst gibt es einen GeraetFehler."""
     proc = await asyncio.create_subprocess_exec(
         "pw-dump", stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
     ausgabe, _ = await proc.communicate()
-    quellen = []
+    quellen = {}        # node.name -> Beschreibung
+    standard = None     # node.name des Standardgeräts
     for obj in json.loads(ausgabe or b"[]"):
         props = (obj.get("info") or {}).get("props") or {}
-        if props.get("media.class") != "Audio/Source":
-            continue
-        name = props.get("node.name", "")
-        beschreibung = props.get("node.description", "")
-        quellen.append(beschreibung or name)
-        s = suchbegriff.lower()
+        if props.get("media.class") == "Audio/Source":
+            name = props.get("node.name", "")
+            quellen[name] = props.get("node.description") or name
+        elif (obj.get("props") or {}).get("metadata.name") == "default":
+            for eintrag in obj.get("metadata") or []:
+                if eintrag.get("key") == "default.audio.source":
+                    standard = (eintrag.get("value") or {}).get("name")
+
+    standard_text = quellen.get(standard, "Standardgerät")
+    if not suchbegriff:
+        return None, standard_text, False
+    s = suchbegriff.lower()
+    for name, beschreibung in quellen.items():
         if s == name.lower() or s in beschreibung.lower() or s in name.lower():
-            return name
+            return name, beschreibung, False
+    if ausweichen and quellen:
+        log.warning("»%s« nicht gefunden, nehme Standardgerät %s", suchbegriff, standard_text)
+        return None, standard_text, True
     raise GeraetFehler(f"Aufnahmegerät »{suchbegriff}« nicht gefunden. "
-                       f"Verfügbar: {', '.join(quellen) or 'keine'}")
+                       f"Verfügbar: {', '.join(quellen.values()) or 'keine'}")
+
+
+def spitzenpegel_db(x: np.ndarray) -> float:
+    """Höchster Ausschlag ohne Gleichanteil, in dBFS (−240 bei reiner Null)."""
+    if len(x) == 0:
+        return -240.0
+    return float(_db(float(np.max(np.abs(x - x.mean())))))
 
 
 # ---------------------------------------------------------------------------

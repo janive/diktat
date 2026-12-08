@@ -107,7 +107,8 @@ class Dienst:
             await self.sende(writer, "fehler", meldung="Es läuft bereits eine Sitzung")
             return
         try:
-            ziel = await audio.finde_geraet(self.konfig["aufnahme"]["geraet"])
+            ak = self.konfig["aufnahme"]
+            ziel, beschreibung, ausgewichen = await audio.finde_geraet(ak["geraet"], ak["ausweichen"])
             aufnahme = audio.Aufnahme(ziel)
             await aufnahme.starte()
         except (audio.GeraetFehler, OSError) as e:
@@ -117,7 +118,10 @@ class Dienst:
         self.sitzung += 1
         self.aufnahme, self.besitzer, self.zustand = aufnahme, writer, "aufnahme"
         asyncio.create_task(self.ueberwache(aufnahme, self.sitzung))
-        await self.sende(writer, "aufnahme")
+        felder = {"geraet": beschreibung}
+        if ausgewichen:
+            felder["hinweis"] = f"»{ak['geraet']}« nicht verfügbar, nehme {beschreibung}"
+        await self.sende(writer, "aufnahme", **felder)
 
     async def ueberwache(self, aufnahme: audio.Aufnahme, sitzung: int):
         """Meldet, wenn pw-record von selbst mit Fehler endet (Gerät weg …)."""
@@ -140,6 +144,13 @@ class Dienst:
         try:
             if dauer < MIN_DAUER_S:
                 log.info("Aufnahme zu kurz (%.2f s), nichts zu erkennen", dauer)
+                return
+            spitze = audio.spitzenpegel_db(samples)
+            if spitze < self.konfig["aufnahme"]["stille_dbfs"]:
+                log.warning("Aufnahme stumm (Spitze %.0f dBFS), keine Erkennung", spitze)
+                grund = ("nur Nullen" if spitze <= -200 else f"Spitze {spitze:.0f} dBFS")
+                await self.sende(writer, "fehler", meldung=(
+                    f"Mikrofon liefert nur Stille ({grund}) – Headset aus oder stummgeschaltet?"))
                 return
             nk = self.konfig["normalisierung"]
             if nk["aktiv"]:

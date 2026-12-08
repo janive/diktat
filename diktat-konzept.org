@@ -216,7 +216,12 @@ Text 08 noch zweimal aufnehmen, mit eigener Referenzdatei (Text wie 08):
   pw-record auf stdout einen AU-Header vor die Daten.)
 - Aufnahmegerät fest wählbar in der Konfiguration (an =pw-record --target=
   übergeben), Standard: HyperX Cloud III (USB). Nicht vom jeweils
-  eingestellten PipeWire-Standardgerät abhängig.
+  eingestellten PipeWire-Standardgerät abhängig. Ist es nicht verfügbar
+  (Laptop nicht am Dock), weicht der Dienst auf das Standardgerät aus
+  pavucontrol aus und Emacs zeigt einen Hinweis (abschaltbar).
+- Stumme Aufnahmen erkennen: Bleibt der Spitzenpegel unter −50 dBFS (z. B.
+  Funk-Headset abgeschaltet, Dongle noch da), keine Erkennung, sondern die
+  Meldung »Mikrofon liefert nur Stille«.
 - Pegel normalisieren vor der Erkennung: zuerst Gleichanteil entfernen
   (Hochpass), dann auf einen festen Sprachpegel verstärken, Spitzen
   begrenzen. Gleiches Verfahren wie im Benchmark (Stufe 0), damit dessen

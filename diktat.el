@@ -17,7 +17,7 @@
 ;;
 ;;   Emacs -> Dienst:  {"cmd": "start", "mode": "ptt"}   {"cmd": "stop"}
 ;;                     {"cmd": "abbrechen"}              {"cmd": "status"}
-;;   Dienst -> Emacs:  {"event": "aufnahme"}  {"event": "erkenne"}
+;;   Dienst -> Emacs:  {"event": "aufnahme", "geraet": "…"}  {"event": "erkenne"}
 ;;                     {"event": "segment", "nr": 1, "text": "…"}
 ;;                     {"event": "fertig"}    {"event": "abgebrochen"}
 ;;                     {"event": "fehler", "meldung": "…"}
@@ -148,7 +148,11 @@ eine verständliche Fehlermeldung."
   (let ((art (alist-get 'event nachricht)))
     (pcase art
       ("bereit" nil)
-      ("aufnahme" (diktat--setze-zustand 'aufnahme))
+      ("aufnahme"
+       (diktat--setze-zustand 'aufnahme)
+       ;; Hinweis z. B., wenn der Dienst auf ein anderes Mikrofon ausweicht.
+       (when-let* ((hinweis (alist-get 'hinweis nachricht)))
+         (message "diktat: %s" hinweis)))
       ("erkenne" (diktat--setze-zustand 'erkenne))
       ("segment" (diktat--einfuegen (alist-get 'text nachricht)))
       ("fertig" (diktat--ende))
