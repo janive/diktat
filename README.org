@@ -38,7 +38,8 @@ Das Skript
 - legt das venv unter =~/.local/share/diktat/venv= an,
 - lädt das Parakeet-Modell (ca. 670 MB) und Silero-VAD (2 MB), beide mit
   SHA-256-Prüfung, nach =~/.local/share/diktat/modelle/=,
-- kopiert =config.example.toml= nach =~/.config/diktat/config.toml= (nur
+- kopiert =config.example.toml= nach =~/.config/diktat/config.toml= und
+  =korrekturen.example.org= nach =~/.config/diktat/korrekturen.org= (nur
   wenn dort noch keine Datei liegt),
 - installiert =diktatd.socket= und =diktatd.service= als User-Units und
   aktiviert den Socket.
@@ -74,6 +75,8 @@ org-download (=C-c d p=, =C-c d s=) belegt; =C-c D= ist frei.
 | =C-c D d= | =diktat-toggle=               | Fortlaufendes Diktat ein/aus                    |
 | =C-c D k= | =diktat-abbrechen=            | Aufnahme verwerfen                              |
 | =C-c D f= | =diktat-datei-transkribieren= | Audiodatei erkennen, Text an Point einfügen     |
+| =C-c D c= | =diktat-korrektur-hinzufuegen= | Fehlerkennung in die Korrekturliste aufnehmen   |
+| =C-c D e= | =diktat-korrekturen-bearbeiten= | Korrekturliste öffnen                          |
 | =C-c D s= | =diktat-status=               | Zustand des Dienstes anzeigen                   |
 
 - Der Text erscheint dort, wo der Cursor beim Start stand – auch wenn man
@@ -110,14 +113,40 @@ Audiodatei (WAV, MP3, OGG …, umgerechnet mit ffmpeg).
 Emacs kennt kein Loslassen einer Taste; Push-to-Talk ist daher ein
 Umschalter.
 
-** Nachbearbeitung
+** Absätze und Zeilenumbrüche
+
+Einfach mitsprechen: »… das war der erste Teil. *Neuer Absatz.* Jetzt geht es
+weiter …« ergibt eine Leerzeile, »*neue Zeile*« einen einfachen Umbruch. Ein
+Satzzeichen, das die Erkennung an den Befehl hängt, fällt weg; nach dem
+Umbruch geht es groß weiter. Die Befehle stehen in
+=diktat-formatierung-befehle= und lassen sich dort ändern oder ergänzen.
+
+Ohne Sprechbefehl: Im fortlaufenden Diktat zwischen zwei Abschnitten selbst
+=RET RET= drücken – der Cursor steht nach jedem Abschnitt hinter dem Text.
+
+** Korrekturliste
+
+Fachbegriffe und Eigennamen erkennt das Modell oft falsch (»E-Max« statt
+Emacs, »Org Mode« statt Org-mode). =~/.config/diktat/korrekturen.org= ist
+eine Org-Tabelle »falsch | richtig«, die vor dem Einfügen angewendet wird:
+nur ganze Wörter, Groß-/Kleinschreibung egal, längere Einträge zuerst. Die
+Datei wird automatisch neu gelesen, wenn sie sich ändert.
+
+- Fehlerkennung im Text markieren, =C-c D c=, richtige Schreibweise eingeben:
+  Eintrag landet in der Liste und wird im Text gleich ersetzt.
+- =C-c D e= öffnet die Liste zum Bearbeiten.
+
+=install.sh= legt die Liste beim ersten Mal mit einigen Einträgen an
+(=korrekturen.example.org=).
+
+** Eigene Nachbearbeitung
 
 =diktat-text-functions= ist eine Liste von Funktionen, die den Text vor dem
-Einfügen bekommen und verändert zurückgeben:
+Einfügen bekommen und verändert zurückgeben. Vorgabe:
+=(diktat-korrigieren diktat-formatieren)=. Eigene Funktionen anhängen:
 
 #+begin_src emacs-lisp
-(add-hook 'diktat-text-functions
-          (lambda (text) (string-replace "E-Macs" "Emacs" text)))
+(add-hook 'diktat-text-functions #'meine-funktion 90)
 #+end_src
 
 * Konfiguration

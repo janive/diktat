@@ -288,8 +288,8 @@ nichts erkannt worden (oder die Aufnahme kürzer als 0,3 s), entfällt das
 Emacs kennt kein Loslassen von Tasten. "Push-to-Talk" ist in Emacs daher ein
 Umschalter (drücken = Start, nochmal drücken = Stopp). Echtes
 Gedrückthalten wäre optional über Sway möglich (=bindsym= beim Drücken,
-=bindsym --release= beim Loslassen, jeweils =emacsclient -e …=). Das ist
-für später vorgesehen, nicht Teil von Stufe 1.
+=bindsym --release= beim Loslassen, jeweils =emacsclient -e …=). Entfällt
+(Entscheidung 2026-12-08).
 
 * Stufe 2 – Fortlaufendes Diktat
 
@@ -312,14 +312,24 @@ für später vorgesehen, nicht Teil von Stufe 1.
 - Befehl =diktat-datei-transkribieren=: WAV-Datei auswählen und Text in den
   aktuellen Puffer einfügen (nutzt denselben Dienst).
 
-* Stufe 3 – Feinschliff (später)
+* Stufe 3 – Feinschliff
+
+Umgesetzt 2026-12-08:
 
 - Korrekturliste: einfache Ersetzungstabelle in
   =~/.config/diktat/korrekturen.org= (Org-Tabelle "falsch | richtig"),
-  angewendet über =diktat-text-functions=. Befehl, um eine markierte
-  Fehlerkennung direkt als neuen Eintrag aufzunehmen.
-- Gesprochene Formatierung: "neuer Absatz", "neue Zeile".
-- Sway-Bindings für echtes Gedrückthalten.
+  angewendet über =diktat-text-functions= (=diktat-korrigieren=; ganze
+  Wörter, Groß-/Kleinschreibung egal, Datei wird bei Änderung neu gelesen).
+  =C-c D c= nimmt eine markierte Fehlerkennung direkt als neuen Eintrag auf
+  und ersetzt sie im Puffer; =C-c D e= öffnet die Liste. Startliste aus den
+  Fehlern von Stufe 0 und dem ersten Diktattest
+  (=korrekturen.example.org=).
+- Gesprochene Formatierung: "neuer Absatz", "neue Zeile"
+  (=diktat-formatieren=, Befehle in =diktat-formatierung-befehle=). Ein
+  Komma davor und ein Satzzeichen dahinter fallen weg, nach dem Umbruch
+  geht es groß weiter.
+- +Sway-Bindings für echtes Gedrückthalten.+ Entfällt (Entscheidung
+  2026-12-08): Starten und Beenden aus Emacs reicht.
 
 * Tastenbelegung
 
@@ -332,6 +342,8 @@ Festgelegt 2026-12-08. =C-c d= war durch org-download belegt (=C-c d p=,
 | =C-c D d=   | =diktat-toggle= (Diktatmodus) |
 | =C-c D k=   | =diktat-abbrechen=            |
 | =C-c D f=   | =diktat-datei-transkribieren= |
+| =C-c D c=   | =diktat-korrektur-hinzufuegen= |
+| =C-c D e=   | =diktat-korrekturen-bearbeiten= |
 | =C-c D s=   | =diktat-status=               |
 
 * Repository und Einbindung

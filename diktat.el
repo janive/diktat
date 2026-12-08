@@ -51,6 +51,9 @@
 
 (require 'json)
 
+;; Nur zum Ausrichten der Korrekturtabelle, wenn Org ohnehin geladen ist.
+(declare-function org-table-align "org-table" ())
+
 ;;;; Einstellungen
 
 (defgroup diktat nil
@@ -72,14 +75,32 @@
 sich eine gesicherte Aufnahme leicht neu erkennen lässt."
   :type 'directory)
 
-(defcustom diktat-text-functions nil
+(defcustom diktat-text-functions '(diktat-korrigieren diktat-formatieren)
   "Funktionen, die erkannten Text vor dem Einfügen bearbeiten.
 Jede Funktion bekommt einen String und gibt einen String zurück.  Sie
 werden der Reihe nach angewendet; das Ergebnis der einen ist die
-Eingabe der nächsten.  Beispiel:
+Eingabe der nächsten.  Vorgabe: erst die Korrekturliste
+\(`diktat-korrigieren'), dann gesprochene Formatierung wie »neuer
+Absatz« (`diktat-formatieren').  Eigene Funktionen anhängen mit:
 
-  (add-hook \\='diktat-text-functions #\\='string-trim)"
+  (add-hook \\='diktat-text-functions #\\='meine-funktion 90)"
   :type 'hook)
+
+(defcustom diktat-korrekturen-datei
+  (expand-file-name "diktat/korrekturen.org"
+                    (or (getenv "XDG_CONFIG_HOME") "~/.config"))
+  "Org-Datei mit der Korrekturliste (Tabelle »falsch | richtig«).
+Jede Zeile ersetzt einen Begriff, den die Spracherkennung immer wieder
+falsch schreibt.  Siehe `diktat-korrigieren'."
+  :type 'file)
+
+(defcustom diktat-formatierung-befehle
+  '(("neuer Absatz" . "\n\n")
+    ("neue Zeile" . "\n"))
+  "Gesprochene Befehle und der Text, durch den sie ersetzt werden.
+Groß-/Kleinschreibung und ein Satzzeichen direkt dahinter (die
+Erkennung setzt oft einen Punkt) spielen keine Rolle."
+  :type '(alist :key-type string :value-type string))
 
 ;;;; Interner Zustand
 
@@ -261,7 +282,10 @@ Zeilenanfang ist."
               (save-excursion
                 (goto-char diktat--marker)
                 (barf-if-buffer-read-only)
-                (when (diktat--leerzeichen-noetig-p)
+                ;; Beginnt der Text selbst mit Leerraum (z. B. »neuer
+                ;; Absatz«), kein zusätzliches Leerzeichen davor.
+                (when (and (diktat--leerzeichen-noetig-p)
+                           (not (string-match-p "\\`[[:space:]]" text)))
                   (insert " "))
                 ;; Der Marker hat den Einfügetyp t und wandert daher hinter
                 ;; den eingefügten Text: das nächste Segment folgt dahinter.
@@ -274,6 +298,145 @@ Zeilenanfang ist."
           (buffer-read-only
            (kill-new text)
            (message "diktat: Puffer ist schreibgeschützt, Text liegt im Kill-Ring"))))))))
+
+;;;; Korrekturliste
+
+;; Die Korrekturliste ist eine gewöhnliche Org-Tabelle:
+;;
+;;   | falsch  | richtig |
+;;   |---------+---------|
+;;   | E-Max   | Emacs   |
+;;   | Org Mode| Org-mode|
+;;
+;; Verglichen wird ohne Rücksicht auf Groß-/Kleinschreibung und nur mit
+;; ganzen Wörtern: »E-Max« passt auf »e-max«, aber nicht auf »E-Maxi«.
+;; Die Datei wird nur neu gelesen, wenn sie sich geändert hat.
+
+(defvar diktat--korrekturen nil
+  "Gelesene Korrekturen als Liste von (REGEXP . RICHTIG).")
+
+(defvar diktat--korrekturen-stand nil
+  "Änderungszeit der Korrekturdatei beim letzten Lesen.")
+
+(defun diktat--korrektur-regexp (falsch)
+  "Regulären Ausdruck bauen, der FALSCH als ganzes Wort findet.
+Leerzeichen in FALSCH passen auf beliebigen Leerraum."
+  (concat (if (string-match-p "\\`[[:alnum:]]" falsch) "\\b" "")
+          (mapconcat #'regexp-quote (split-string falsch) "[[:space:]]+")
+          (if (string-match-p "[[:alnum:]]\\'" falsch) "\\b" "")))
+
+(defun diktat--korrekturen-lesen (datei)
+  "Tabelle aus DATEI lesen; Liste von (REGEXP . RICHTIG), längste zuerst."
+  (let (paare)
+    (with-temp-buffer
+      (insert-file-contents datei)
+      (goto-char (point-min))
+      ;; Tabellenzeilen: beginnen mit »|«, aber keine Trennlinie »|---«.
+      (while (re-search-forward "^[ \t]*|\\([^-\n].*\\)$" nil t)
+        (let* ((zellen (mapcar #'string-trim
+                               (split-string (match-string 1) "|")))
+               (falsch (nth 0 zellen))
+               (richtig (nth 1 zellen)))
+          (when (and falsch richtig
+                     (not (string-empty-p falsch))
+                     (not (string-equal-ignore-case falsch "falsch")))
+            (push (cons falsch richtig) paare)))))
+    ;; Längere Einträge zuerst, damit »Org Mode« vor »Org« greift.
+    (mapcar (lambda (p) (cons (diktat--korrektur-regexp (car p)) (cdr p)))
+            (sort paare (lambda (a b) (> (length (car a)) (length (car b))))))))
+
+(defun diktat--korrekturen ()
+  "Aktuelle Korrekturen; liest die Datei neu, wenn sie sich geändert hat."
+  (let ((datei diktat-korrekturen-datei))
+    (if (not (file-readable-p datei))
+        nil
+      (let ((stand (file-attribute-modification-time (file-attributes datei))))
+        (unless (equal stand diktat--korrekturen-stand)
+          (setq diktat--korrekturen (diktat--korrekturen-lesen datei)
+                diktat--korrekturen-stand stand)))
+      diktat--korrekturen)))
+
+(defun diktat-korrigieren (text)
+  "Korrekturliste (`diktat-korrekturen-datei') auf TEXT anwenden."
+  (let ((case-fold-search t))
+    ;; Feste Syntaxtabelle: »ganzes Wort« soll nicht vom aktuellen Puffer
+    ;; abhängen (in Text-Modi zählen Umlaute zu den Wortzeichen).
+    (with-syntax-table text-mode-syntax-table
+      (dolist (k (diktat--korrekturen))
+        (setq text (replace-regexp-in-string (car k) (cdr k) text t t)))))
+  text)
+
+(defun diktat-formatieren (text)
+  "Gesprochene Befehle aus `diktat-formatierung-befehle' in TEXT umsetzen.
+Aus »Das war es. Neuer Absatz. jetzt weiter« wird »Das war es.\\n\\nJetzt
+weiter«: Ein Komma vor dem Befehl und ein Satzzeichen dahinter fallen
+weg, nach einem Zeilenumbruch beginnt der Text groß."
+  (let ((case-fold-search t))
+    (with-syntax-table text-mode-syntax-table
+      (dolist (b diktat-formatierung-befehle)
+        (setq text (replace-regexp-in-string
+                    (concat "[[:blank:]]*,?[[:blank:]]*\\b"
+                            (mapconcat #'regexp-quote (split-string (car b))
+                                       "[[:space:]]+")
+                            "\\b[.,;:!?]?[[:blank:]]*")
+                    (cdr b) text t t)))))
+  ;; Nach einem Umbruch groß weiterschreiben.
+  (let ((case-fold-search nil))
+    (replace-regexp-in-string "\n[[:lower:]]" #'upcase text t)))
+
+;;;###autoload
+(defun diktat-korrektur-hinzufuegen (falsch richtig &optional bereich)
+  "Eintrag FALSCH -> RICHTIG in die Korrekturliste aufnehmen.
+Mit aktiver Region ist die markierte Fehlerkennung FALSCH; sie wird
+gleich auch im Puffer ersetzt (BEREICH ist dann (ANFANG . ENDE)).
+Ohne Region wird nach beidem gefragt (Vorschlag: das Wort an Point)."
+  (interactive
+   (let* ((falsch (if (use-region-p)
+                      (buffer-substring-no-properties (region-beginning) (region-end))
+                    (read-string "Falsch erkannt: " (thing-at-point 'word t))))
+          (richtig (read-string (format "»%s« richtig schreiben als: " falsch))))
+     (list falsch richtig
+           (and (use-region-p) (cons (region-beginning) (region-end))))))
+  (setq falsch (string-trim falsch) richtig (string-trim richtig))
+  (when (or (string-empty-p falsch) (string-empty-p richtig))
+    (user-error "diktat: »falsch« und »richtig« dürfen nicht leer sein"))
+  (when (or (string-search "|" falsch) (string-search "|" richtig)
+            (string-search "\n" falsch) (string-search "\n" richtig))
+    (user-error "diktat: »|« und Zeilenumbrüche gehen in der Tabelle nicht"))
+  (when bereich
+    (delete-region (car bereich) (cdr bereich))
+    (goto-char (car bereich))
+    (insert richtig))
+  (diktat--korrektur-eintragen falsch richtig)
+  (message "diktat: »%s« → »%s« in %s" falsch richtig
+           (abbreviate-file-name diktat-korrekturen-datei)))
+
+(defun diktat--korrektur-eintragen (falsch richtig)
+  "Zeile FALSCH | RICHTIG an die Tabelle in `diktat-korrekturen-datei' anhängen."
+  (let* ((datei diktat-korrekturen-datei)
+         (offen (find-buffer-visiting datei)))
+    (make-directory (file-name-directory datei) t)
+    (with-current-buffer (or offen (find-file-noselect datei))
+      (save-excursion
+        (goto-char (point-max))
+        (if (re-search-backward "^[ \t]*|" nil t)
+            (end-of-line)
+          ;; Neue Datei: Kopf und Tabellenkopf anlegen.
+          (unless (bobp) (insert "\n"))
+          (insert "#+title: Korrekturen für diktat\n\n"
+                  "| falsch | richtig |\n|-\n"))
+        (unless (bolp) (insert "\n"))
+        (insert "| " falsch " | " richtig " |")
+        (when (derived-mode-p 'org-mode)
+          (org-table-align)))
+      (save-buffer)
+      (unless offen (kill-buffer)))))
+
+;;;###autoload
+(defun diktat-korrekturen-bearbeiten ()
+  "Die Korrekturliste zum Bearbeiten öffnen."
+  (interactive)
+  (find-file diktat-korrekturen-datei))
 
 ;;;; Befehle
 
@@ -363,6 +526,8 @@ Abschnitte stehen (sie lassen sich mit `undo' einzeln entfernen)."
   "d" #'diktat-toggle
   "k" #'diktat-abbrechen
   "f" #'diktat-datei-transkribieren
+  "c" #'diktat-korrektur-hinzufuegen
+  "e" #'diktat-korrekturen-bearbeiten
   "s" #'diktat-status)
 
 ;;;; Mode-Line

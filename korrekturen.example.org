@@ -1,0 +1,33 @@
+#+title: Korrekturen für diktat
+
+Begriffe, die die Spracherkennung immer wieder falsch schreibt. diktat.el
+ersetzt jede Zeile »falsch« durch »richtig«, bevor der Text eingefügt wird:
+ohne Rücksicht auf Groß-/Kleinschreibung und nur als ganze Wörter. Neue
+Einträge am schnellsten mit =C-c D c= (Fehlerkennung vorher markieren).
+
+Die Datei wird beim nächsten Diktat automatisch neu gelesen.
+
+| falsch       | richtig     |
+|--------------+-------------|
+| E-Mac        | Emacs       |
+| E-Macs       | Emacs       |
+| E-Max        | Emacs       |
+| E-Mex        | Emacs       |
+| E Max        | Emacs       |
+| EMAX         | Emacs       |
+| Org Mode     | Org-mode    |
+| Orc-Mode     | Org-mode    |
+| Orc Mode     | Org-mode    |
+| Parakit      | Parakeet    |
+| Para Kit     | Parakeet    |
+| Parakito     | Parakeet    |
+| Parakid      | Parakeet    |
+| Sascha Chua  | Sacha Chua  |
+| Sasha Chua   | Sacha Chua  |
+| Sascha Chuha | Sacha Chua  |
+| ButterFS     | Btrfs       |
+| Fuzzle       | fuzzel      |
+| Bambo Studio | Bambu Studio |
+| Thinkpad     | ThinkPad    |
+| Thinkbad     | ThinkPad    |
+| Distro Hopping | Distro-Hopping |

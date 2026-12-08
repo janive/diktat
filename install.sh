@@ -130,6 +130,12 @@ else
     cp "$REPO/config.example.toml" "$KONFIG/config.toml"
     echo "   angelegt: $KONFIG/config.toml"
 fi
+if [[ -f $KONFIG/korrekturen.org ]]; then
+    echo "   $KONFIG/korrekturen.org existiert, bleibt unverändert"
+else
+    cp "$REPO/korrekturen.example.org" "$KONFIG/korrekturen.org"
+    echo "   angelegt: $KONFIG/korrekturen.org (Korrekturliste für diktat.el)"
+fi
 
 schritt "systemd-User-Units"
 mkdir -p "$UNITS"
