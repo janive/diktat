@@ -130,7 +130,9 @@ else
     cp "$REPO/config.example.toml" "$KONFIG/config.toml"
     echo "   angelegt: $KONFIG/config.toml"
 fi
-if [[ -f $KONFIG/korrekturen.org ]]; then
+# -L: auch ein Link (z. B. in einen synchronisierten Ordner) bleibt
+# unangetastet, selbst wenn sein Ziel gerade fehlt.
+if [[ -e $KONFIG/korrekturen.org || -L $KONFIG/korrekturen.org ]]; then
     echo "   $KONFIG/korrekturen.org existiert, bleibt unverändert"
 else
     cp "$REPO/korrekturen.example.org" "$KONFIG/korrekturen.org"

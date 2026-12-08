@@ -323,7 +323,9 @@ Umgesetzt 2026-12-08:
   =C-c D c= nimmt eine markierte Fehlerkennung direkt als neuen Eintrag auf
   und ersetzt sie im Puffer; =C-c D e= öffnet die Liste. Startliste aus den
   Fehlern von Stufe 0 und dem ersten Diktattest
-  (=korrekturen.example.org=).
+  (=korrekturen.example.org=). Auf jupiter liegt die Liste in
+  =~/emacs/org/diktat-korrekturen.org= (gesichert und synchronisiert),
+  =~/.config/diktat/korrekturen.org= ist ein Link darauf.
 - Gesprochene Formatierung: "neuer Absatz", "neue Zeile"
   (=diktat-formatieren=, Befehle in =diktat-formatierung-befehle=). Ein
   Komma davor und ein Satzzeichen dahinter fallen weg, nach dem Umbruch

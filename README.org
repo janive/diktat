@@ -137,7 +137,15 @@ Datei wird automatisch neu gelesen, wenn sie sich ändert.
 - =C-c D e= öffnet die Liste zum Bearbeiten.
 
 =install.sh= legt die Liste beim ersten Mal mit einigen Einträgen an
-(=korrekturen.example.org=).
+(=korrekturen.example.org=). Damit sie nicht verloren geht, kann sie in
+einem gesicherten oder synchronisierten Ordner liegen und
+=~/.config/diktat/korrekturen.org= nur ein Link darauf sein (=install.sh=
+lässt einen Link in Ruhe), z. B.:
+
+#+begin_src sh
+mv ~/.config/diktat/korrekturen.org ~/emacs/org/diktat-korrekturen.org
+ln -s ~/emacs/org/diktat-korrekturen.org ~/.config/diktat/korrekturen.org
+#+end_src
 
 ** Eigene Nachbearbeitung
 
