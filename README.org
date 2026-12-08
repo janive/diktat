@@ -1,0 +1,149 @@
+#+TITLE: diktat – lokale Spracherkennung in Emacs
+#+LANGUAGE: de
+
+Diktieren in Emacs, vollständig lokal: Aufnahme und Spracherkennung laufen
+auf dem eigenen Rechner, kein Audio und kein Text verlässt ihn. Erkannt wird
+mit Parakeet TDT 0.6B v3 (NVIDIA, INT8, CPU), inklusive Zeichensetzung und
+Großschreibung.
+
+Hintergrund und Planung: [[file:diktat-konzept.org][diktat-konzept.org]]. Modellvergleich: [[file:bench/ergebnisse.org][bench/ergebnisse.org]].
+
+* Aufbau
+
+- =diktatd= :: Python-Dienst (systemd-User-Dienst). Nimmt mit =pw-record= auf,
+  normalisiert den Pegel, erkennt den Text. Hält das Modell im Speicher.
+- =diktat.el= :: Emacs-Modul. Schickt Befehle über den Unix-Socket
+  =$XDG_RUNTIME_DIR/diktat.sock= und fügt den erkannten Text ein.
+
+Der Dienst startet per Socket-Aktivierung beim ersten Gebrauch (Modell laden
+dauert gut 1 s, eine Aufnahme kann währenddessen schon laufen) und beendet
+sich nach 30 Minuten Leerlauf wieder.
+
+* Installation
+
+Einmalig die Systempakete:
+
+#+begin_src sh
+sudo apt install python3-venv pipewire-bin
+#+end_src
+
+Dann im Repo:
+
+#+begin_src sh
+./install.sh
+#+end_src
+
+Das Skript
+- legt das venv unter =~/.local/share/diktat/venv= an,
+- lädt das Parakeet-Modell (ca. 670 MB, mit SHA-256-Prüfung) nach
+  =~/.local/share/diktat/modelle/=,
+- kopiert =config.example.toml= nach =~/.config/diktat/config.toml= (nur
+  wenn dort noch keine Datei liegt),
+- installiert =diktatd.socket= und =diktatd.service= als User-Units und
+  aktiviert den Socket.
+
+Optionen: =--mit-whisper= baut zusätzlich whisper.cpp und lädt Whisper
+large-v3-turbo (ca. 870 MB; braucht =cmake g++ git=). =--mit-bench= richtet
+alles für den Modellvergleich ein.
+
+Prüfen:
+
+#+begin_src sh
+systemctl --user start diktatd
+journalctl --user -u diktatd -n 20     # »Backend parakeet-v3-int8 geladen«
+#+end_src
+
+* Einbindung in Emacs
+
+#+begin_src emacs-lisp
+(add-to-list 'load-path "~/git/diktat")
+(require 'diktat)
+(diktat-mode 1)                                  ; Zustand in der Mode-Line
+(keymap-global-set "C-c D" diktat-befehle-map)
+#+end_src
+
+=C-c d= aus dem Konzept ist in der Emacs-Konfiguration schon durch
+org-download (=C-c d p=, =C-c d s=) belegt; =C-c D= ist frei.
+
+* Bedienung
+
+| Taste     | Befehl              | Wirkung                                   |
+|-----------+---------------------+-------------------------------------------|
+| =C-c D p= | =diktat-ptt-toggle= | Aufnahme starten; nochmal: stoppen, Text einfügen |
+| =C-c D k= | =diktat-abbrechen=  | Aufnahme verwerfen, nichts einfügen       |
+| =C-c D s= | =diktat-status=     | Zustand des Dienstes anzeigen             |
+
+- Der Text erscheint dort, wo der Cursor beim Start stand – auch wenn man
+  inzwischen in einem anderen Puffer ist.
+- Steht davor kein Leerzeichen und kein Zeilenanfang, wird eins eingefügt.
+- =undo= im Zielpuffer entfernt genau den eingefügten Text.
+- Mode-Line: =●Aufnahme= (rot) während der Aufnahme, =…erkenne= danach.
+- Ist der Zielpuffer schreibgeschützt oder geschlossen, landet der Text im
+  Kill-Ring.
+
+Emacs kennt kein Loslassen einer Taste; Push-to-Talk ist daher ein
+Umschalter.
+
+** Nachbearbeitung
+
+=diktat-text-functions= ist eine Liste von Funktionen, die den Text vor dem
+Einfügen bekommen und verändert zurückgeben:
+
+#+begin_src emacs-lisp
+(add-hook 'diktat-text-functions
+          (lambda (text) (string-replace "E-Macs" "Emacs" text)))
+#+end_src
+
+* Konfiguration
+
+=~/.config/diktat/config.toml=, kommentiertes Beispiel in
+[[file:config.example.toml][config.example.toml]]. Die wichtigsten Werte:
+
+- =aufnahme.geraet= :: Teil des Gerätenamens, Standard ="HyperX Cloud III"=.
+  Der Dienst nimmt immer von diesem Gerät auf, unabhängig vom
+  PipeWire-Standardgerät. Ist es nicht angeschlossen, kommt eine
+  Fehlermeldung mit der Liste der verfügbaren Geräte. =""= = Standardgerät.
+- =dienst.backend= :: ="parakeet"= oder ="whisper"= (genauer, aber 6–8 s je
+  Satz).
+- =normalisierung= :: Hochpass 60 Hz (entfernt Gleichanteil), Verstärkung
+  auf −20 dBFS Sprachpegel, weicher Begrenzer bei −1 dBFS. Dasselbe
+  Verfahren wie im Modellvergleich.
+
+Nach Änderungen: =systemctl --user restart diktatd=.
+
+* Fehlersuche
+
+#+begin_src sh
+systemctl --user status diktatd.socket diktatd
+journalctl --user -u diktatd -f
+#+end_src
+
+- »diktatd ist nicht erreichbar« :: =systemctl --user start diktatd.socket=
+- »Aufnahmegerät … nicht gefunden« :: Headset an? Name in der Meldung prüfen
+  und ggf. =aufnahme.geraet= anpassen.
+- Text bleibt leer :: Im Journal steht pro Aufnahme der gemessene
+  Sprachpegel (=sprache_vorher_db=). Werte um −240 dB bedeuten digitale
+  Stille – Mikrofon stummgeschaltet?
+
+Test ohne Mikrofon: Mit =DIKTAT_TEST_WAV=datei.wav= gesetzt spielt der Dienst
+statt =pw-record= diese Datei in Echtzeit ab:
+
+#+begin_src sh
+DIKTAT_TEST_WAV=bench/aufnahmen/aufnahme-01.wav \
+  ~/.local/share/diktat/venv/bin/python -m diktatd --socket /tmp/test.sock
+#+end_src
+
+* Modellvergleich (Stufe 0)
+
+#+begin_src sh
+./install.sh --mit-bench
+~/.local/share/diktat/venv/bin/python bench/vergleich.py
+#+end_src
+
+Aufnahmen (=bench/aufnahmen/aufnahme-NN.wav=) sind nicht im Repo.
+
+* Lizenzen der Modelle
+
+- Parakeet TDT 0.6B v3: CC BY 4.0 (NVIDIA)
+- Whisper large-v3-turbo: MIT (OpenAI)
+- Orukeet (nur Benchmark): CC BY-SA 4.0

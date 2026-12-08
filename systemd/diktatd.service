@@ -1,0 +1,17 @@
+[Unit]
+Description=diktat – lokaler Spracherkennungsdienst
+Documentation=file://@REPO@/README.org
+Requires=diktatd.socket
+After=diktatd.socket pipewire.service
+
+[Service]
+Type=simple
+# @REPO@ und @VENV@ ersetzt install.sh beim Installieren.
+WorkingDirectory=@REPO@
+ExecStart=@VENV@/bin/python -m diktatd
+Environment=PYTHONUNBUFFERED=1
+Restart=on-failure
+RestartSec=2
+
+# Kein [Install]-Abschnitt: der Dienst startet über diktatd.socket beim ersten
+# Verbindungsversuch und beendet sich nach der Leerlaufzeit wieder.

@@ -107,9 +107,9 @@ INT8 (onnx-asr)* wird Standard-Backend.
 
 | Modell          | WER norm | WER roh | Erkennung je Aufnahme | RAM      |
 |-----------------+----------+---------+-----------------------+----------|
-| Parakeet v3     | 8,4 %    | 11,6 %  | 0,2–0,7 s             | 1,5 GiB  |
-| Orukeet r3      | 10,1 %   | 13,4 %  | 0,1–0,7 s             | 1,3 GiB  |
-| Whisper turbo   | 4,9 %    | 8,1 %   | 6–8 s                 | 1,1 GiB  |
+| Parakeet v3     | 8,9 %    | 11,8 %  | 0,2–0,7 s             | 1,5 GiB  |
+| Orukeet r3      | 10,5 %   | 12,8 %  | 0,1–0,7 s             | 1,3 GiB  |
+| Whisper turbo   | 4,9 %    | 8,5 %   | 6–8 s                 | 1,1 GiB  |
 
 - Whisper ist am genauesten, braucht aber auch für kurze Sätze 6–8 s
   (30-s-Fenster) und verfehlt damit das 1,5-s-Kriterium für Push-to-Talk.
@@ -211,8 +211,9 @@ Text 08 noch zweimal aufnehmen, mit eigener Referenzdatei (Text wie 08):
   - Sollte: Socket-Aktivierung (=diktatd.socket=), damit der Dienst erst beim
     ersten Gebrauch startet, und Beenden nach einer einstellbaren Leerlaufzeit
     (Standard 30 min) – schont Akku und RAM.
-- Aufnahme über =pw-record --rate 16000 --channels 1 --format s16 -=
-  (stdout); keine PortAudio-Abhängigkeit.
+- Aufnahme über =pw-record --raw --rate 16000 --channels 1 --format s16 -=
+  (stdout); keine PortAudio-Abhängigkeit. (=--raw= ist nötig, sonst setzt
+  pw-record auf stdout einen AU-Header vor die Daten.)
 - Aufnahmegerät fest wählbar in der Konfiguration (an =pw-record --target=
   übergeben), Standard: HyperX Cloud III (USB). Nicht vom jeweils
   eingestellten PipeWire-Standardgerät abhängig.
@@ -244,10 +245,14 @@ Ereignisse vom Dienst:
 {"event": "erkenne"}
 {"event": "segment", "nr": 3, "text": "Heute geht es um Sway."}
 {"event": "fertig"}
+{"event": "abgebrochen"}
+{"event": "status", "zustand": "bereit", "backend": "parakeet", "modell_geladen": true, "geraet": "HyperX Cloud III"}
 {"event": "fehler", "meldung": "Kein Mikrofon gefunden"}
 #+end_src
 
-Im PTT-Modus kommt nach =stop= genau ein =segment=, dann =fertig=.
+Im PTT-Modus kommt nach =stop= genau ein =segment=, dann =fertig=. Ist
+nichts erkannt worden (oder die Aufnahme kürzer als 0,3 s), entfällt das
+=segment=. Auf =abbrechen= folgt =abgebrochen= statt =fertig=.
 
 ** Emacs-Modul =diktat.el=, Teil 1
 
@@ -352,15 +357,20 @@ diktat/
 * Akzeptanzkriterien
 
 ** Stufe 1
-- [ ] =systemctl --user start diktatd= startet ohne Fehler, Modell geladen.
-- [ ] Kein TCP-Port offen (=ss -tlnp= zeigt nichts von diktatd).
-- [ ] Ein 10-Sekunden-Satz erscheint spätestens 1,5 s nach dem Stopp im
-      Puffer.
-- [ ] Text landet am Startpunkt, auch nach Pufferwechsel während der
+Geprüft 2026-12-08 (Dienst über systemd, Emacs-Seite im Batch-Test gegen
+den Dienst mit Testaufnahme; Sprechtest mit echter Stimme steht aus):
+
+- [X] =systemctl --user start diktatd= startet ohne Fehler, Modell geladen
+      (1,2 s).
+- [X] Kein TCP-Port offen (=ss -tlnp= zeigt nichts von diktatd; Socket
+      =srw-------=).
+- [X] Ein 10-Sekunden-Satz erscheint spätestens 1,5 s nach dem Stopp im
+      Puffer (gemessen 0,2–0,5 s inkl. 200 ms Nachlauf).
+- [X] Text landet am Startpunkt, auch nach Pufferwechsel während der
       Aufnahme.
-- [ ] =undo= entfernt genau das eingefügte Segment.
-- [ ] Abbrechen fügt nichts ein.
-- [ ] Verständliche Meldung, wenn der Dienst nicht läuft.
+- [X] =undo= entfernt genau das eingefügte Segment.
+- [X] Abbrechen fügt nichts ein.
+- [X] Verständliche Meldung, wenn der Dienst nicht läuft.
 
 ** Stufe 2
 - [ ] 10 Minuten freies Sprechen ohne Abbruch, Speicherverbrauch stabil.
@@ -375,7 +385,9 @@ diktat/
 
 - +Welches Modell gewinnt Stufe 0?+ Parakeet v3 INT8 (entschieden
   2026-12-08).
-- Tastenbelegung endgültig festlegen.
+- Tastenbelegung endgültig festlegen. =C-c d p= und =C-c d s= sind in der
+  Emacs-Konfiguration durch org-download belegt; Vorschlag: =C-c D= als
+  Präfix (frei), =diktat-befehle-map= liegt bereit.
 - Mikrofon: eingebautes ThinkPad-Mikrofon oder Headset (Jabra Evolve2 75)?
   Beides im Benchmark testen; Gerätewahl in der Konfiguration ermöglichen.
 

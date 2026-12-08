@@ -1,0 +1,38 @@
+# Beispielkonfiguration für diktatd – nach ~/.config/diktat/config.toml
+# kopieren (install.sh macht das, falls dort noch keine Datei liegt).
+# Alle Werte sind Standardwerte; nur Abweichungen müssen in der Datei stehen.
+# Nach Änderungen: systemctl --user restart diktatd
+
+[dienst]
+# Spracherkennung: "parakeet" (Standard, schnell) oder "whisper"
+# (genauer, aber 6–8 s je Satz; braucht install.sh --mit-whisper).
+backend = "parakeet"
+# Nach so vielen Minuten ohne Benutzung beendet sich der Dienst und gibt den
+# RAM frei; systemd startet ihn beim nächsten Gebrauch neu. 0 = nie.
+leerlauf_min = 30
+
+[aufnahme]
+# Teil des Gerätenamens; Groß-/Kleinschreibung egal. Verfügbare Namen:
+#   pw-dump | grep -A3 '"Audio/Source"' | grep node.description
+# oder in pavucontrol unter »Eingabegeräte«. Leer ("") = PipeWire-Standardgerät.
+geraet = "HyperX Cloud III"
+# Nach dem Stopp noch so lange weiter aufnehmen (letzte Silbe).
+nachlauf_ms = 200
+
+[normalisierung]
+# Pegel vor der Erkennung vereinheitlichen (Hochpass, Verstärkung, Begrenzer).
+aktiv = true
+hochpass_hz = 60
+ziel_dbfs = -20.0
+spitze_dbfs = -1.0
+max_verstaerkung_db = 30.0
+
+[parakeet]
+modell = "~/.local/share/diktat/modelle/parakeet-tdt-0.6b-v3-int8"
+threads = 8
+
+[whisper]
+cli = "~/.local/share/diktat/whisper.cpp/build/bin/whisper-cli"
+modell = "~/.local/share/diktat/modelle/whisper/ggml-large-v3-turbo-q8_0.bin"
+sprache = "de"
+threads = 8

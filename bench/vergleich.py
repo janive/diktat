@@ -5,7 +5,8 @@ Transkribiert alle Aufnahmen unter bench/aufnahmen/ mit jedem Kandidaten
 und schreibt bench/ergebnisse.org.
 
 Ablauf:
-  1. Jede Aufnahme wird einmal pegelnormalisiert (für alle Modelle gleich)
+  1. Jede Aufnahme wird einmal pegelnormalisiert (für alle Modelle gleich,
+     mit derselben Funktion wie im Dienst: diktatd.audio.normalisiere)
      und als bench/cache/normalisiert/<name>.wav abgelegt.
   2. Jedes Modell läuft in einem eigenen Prozess (»Worker«), damit der
      Spitzen-RAM sauber pro Modell gemessen wird. Der Worker lädt das Modell
@@ -32,8 +33,10 @@ import sys
 import time
 from pathlib import Path
 
-import numpy as np
 import soundfile as sf
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from diktatd import audio  # noqa: E402
 
 BENCH = Path(__file__).resolve().parent
 AUFNAHMEN = BENCH / "aufnahmen"
@@ -66,50 +69,17 @@ GERAET_STANDARD = "HyperX Cloud III (125 %)"
 ZIEL_DBFS = -20.0      # Ziel-RMS der Sprachabschnitte
 SPITZE_DBFS = -1.0     # Spitzen werden weich auf diesen Wert begrenzt
 HOCHPASS_HZ = 60       # entfernt Gleichanteil und Trittschall
-
-
-def db(x):
-    return 20 * np.log10(max(x, 1e-12))
+MAX_VERSTAERKUNG_DB = 30.0
 
 
 def normalisiere(quelle: Path, ziel: Path) -> dict:
-    """Hochpass (ffmpeg) -> Verstärkung auf ZIEL_DBFS -> weicher Begrenzer."""
-    roh = subprocess.run(
-        ["ffmpeg", "-v", "error", "-i", str(quelle),
-         "-af", f"highpass=f={HOCHPASS_HZ}:poles=2",
-         "-ac", "1", "-ar", str(RATE), "-f", "f32le", "-"],
-        check=True, capture_output=True).stdout
-    x = np.frombuffer(roh, dtype=np.float32).astype(np.float64)
-
-    # Sprachpegel: RMS über 20-ms-Blöcke; als »Sprache« zählen Blöcke, die
-    # höchstens 30 dB unter dem lautesten Bereich (95. Perzentil) liegen.
-    n = RATE // 50
-    bloecke = x[: len(x) // n * n].reshape(-1, n)
-    rms = np.sqrt((bloecke ** 2).mean(axis=1))
-    schwelle = np.percentile(rms, 95) * 10 ** (-30 / 20)
-    sprache = rms[rms >= schwelle]
-    sprach_rms = np.sqrt((sprache ** 2).mean())
-
-    verstaerkung = 10 ** (ZIEL_DBFS / 20) / sprach_rms
-    y = x * verstaerkung
-
-    # Weicher Begrenzer: unterhalb des Knies linear, darüber tanh-Kurve,
-    # die sich asymptotisch der Grenze nähert (keine harten Clips).
-    grenze = 10 ** (SPITZE_DBFS / 20)
-    knie = 0.5 * grenze
-    a = np.abs(y)
-    ueber = a > knie
-    a[ueber] = knie + (grenze - knie) * np.tanh((a[ueber] - knie) / (grenze - knie))
-    y = np.sign(y) * a
-
+    """Dieselbe Normalisierung wie im Dienst (diktatd/audio.py)."""
+    x, rate = sf.read(quelle, dtype="float32")
+    assert rate == RATE and x.ndim == 1, f"{quelle}: erwartet 16 kHz mono"
+    y, info = audio.normalisiere(x, HOCHPASS_HZ, ZIEL_DBFS, SPITZE_DBFS, MAX_VERSTAERKUNG_DB)
     ziel.parent.mkdir(parents=True, exist_ok=True)
-    sf.write(ziel, y.astype(np.float32), RATE, subtype="PCM_16")
-    return {
-        "dauer": len(x) / RATE,
-        "sprache_vorher_db": round(db(sprach_rms), 1),
-        "verstaerkung_db": round(db(verstaerkung), 1),
-        "begrenzt_anteil": round(float(ueber.mean()) * 100, 2),
-    }
+    sf.write(ziel, y, RATE, subtype="PCM_16")
+    return {"dauer": len(x) / RATE, **info}
 
 
 def aufnahmen():
@@ -357,7 +327,7 @@ def bericht(namen, meta):
     z.append("")
     z.append("** Aufnahmen und Pegelnormalisierung")
     z.append("")
-    z.append(f"Hochpass {HOCHPASS_HZ} Hz (entfernt Gleichanteil), dann feste Verstärkung "
+    z.append(f"Hochpass {HOCHPASS_HZ} Hz mit weicher Flanke (entfernt Gleichanteil), dann feste Verstärkung "
              f"auf {ZIEL_DBFS:.0f} dBFS Sprach-RMS, weicher Begrenzer bei {SPITZE_DBFS:.0f} dBFS. "
              "Alle Modelle bekommen dieselben normalisierten Dateien.")
     z.append("")

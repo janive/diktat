@@ -1,0 +1,10 @@
+[Unit]
+Description=diktat – Socket für den Spracherkennungsdienst
+
+[Socket]
+# Unix-Socket statt TCP: kein offener Port, nur der eigene Benutzer darf zugreifen.
+ListenStream=%t/diktat.sock
+SocketMode=0600
+
+[Install]
+WantedBy=sockets.target

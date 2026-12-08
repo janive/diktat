@@ -1,5 +1,5 @@
 #+TITLE: diktat – Stufe 0: Modellvergleich
-#+DATE: 2026-12-08 10:05
+#+DATE: 2026-12-08 10:17
 #+STARTUP: showall
 
 Erzeugt von =bench/vergleich.py=. Rechner: Jupiter, Ryzen 7 PRO 8840U, CPU only, 8 Threads je Modell.
@@ -13,9 +13,9 @@ Erzeugt von =bench/vergleich.py=. Rechner: Jupiter, Ryzen 7 PRO 8840U, CPU only,
 
 | Modell | WER norm (alle) | WER norm (ohne 10b) | WER roh (alle) | Laden | Zeit gesamt | RTF | RAM Spitze |
 |-
-| Parakeet TDT 0.6B v3 INT8 (onnx-asr) | 8.4 % | 8.8 % | 11.6 % | 1.0 s | 3.9 s | 0.027 | 1548 MiB |
-| Orukeet r3 INT8 (sherpa-onnx) | 10.1 % | 10.5 % | 13.4 % | 1.4 s | 3.8 s | 0.026 | 1346 MiB |
-| Whisper large-v3-turbo q8_0 (whisper.cpp) | 4.9 % | 5.1 % | 8.1 % | 0.1 s | 79.4 s | 0.542 | 1096 MiB |
+| Parakeet TDT 0.6B v3 INT8 (onnx-asr) | 8.9 % | 9.4 % | 11.8 % | 1.1 s | 3.8 s | 0.026 | 1540 MiB |
+| Orukeet r3 INT8 (sherpa-onnx) | 10.5 % | 11.1 % | 12.8 % | 1.4 s | 3.8 s | 0.026 | 1357 MiB |
+| Whisper large-v3-turbo q8_0 (whisper.cpp) | 4.9 % | 5.1 % | 8.5 % | 0.1 s | 79.6 s | 0.542 | 1098 MiB |
 
 Audiodauer gesamt: 146.7 s in 11 Aufnahmen.
 
@@ -25,14 +25,14 @@ Audiodauer gesamt: 146.7 s in 11 Aufnahmen.
 |-
 | 01 | 4.1 s | 0.0 % | 11.1 % | 0.0 % |
 | 02 | 5.6 s | 6.7 % | 6.7 % | 6.7 % |
-| 03 | 8.5 s | 8.7 % | 8.7 % | 8.7 % |
-| 04 | 6.4 s | 26.7 % | 26.7 % | 26.7 % |
-| 05 | 9.3 s | 0.0 % | 0.0 % | 0.0 % |
-| 06 | 9.7 s | 16.0 % | 20.0 % | 8.0 % |
+| 03 | 8.5 s | 13.0 % | 8.7 % | 8.7 % |
+| 04 | 6.4 s | 26.7 % | 33.3 % | 26.7 % |
+| 05 | 9.3 s | 3.4 % | 3.4 % | 0.0 % |
+| 06 | 9.7 s | 16.0 % | 16.0 % | 8.0 % |
 | 07 | 7.6 s | 16.7 % | 25.0 % | 8.3 % |
-| 08 | 27.2 s | 7.9 % | 6.6 % | 3.9 % |
-| 09 | 23.4 s | 4.2 % | 9.9 % | 1.4 % |
-| 10a | 20.4 s | 11.8 % | 11.8 % | 5.3 % |
+| 08 | 27.2 s | 9.2 % | 6.6 % | 3.9 % |
+| 09 | 23.4 s | 4.2 % | 8.5 % | 1.4 % |
+| 10a | 20.4 s | 10.5 % | 14.5 % | 5.3 % |
 | 10b | 24.5 s | 6.6 % | 7.9 % | 3.9 % |
 
 ** WER roh je Aufnahme
@@ -41,33 +41,33 @@ Audiodauer gesamt: 146.7 s in 11 Aufnahmen.
 |-
 | 01 | 10.0 % | 10.0 % | 10.0 % |
 | 02 | 5.9 % | 5.9 % | 5.9 % |
-| 03 | 7.7 % | 19.2 % | 7.7 % |
+| 03 | 11.5 % | 19.2 % | 7.7 % |
 | 04 | 33.3 % | 38.9 % | 33.3 % |
 | 05 | 16.1 % | 16.1 % | 6.5 % |
-| 06 | 23.1 % | 26.9 % | 23.1 % |
-| 07 | 21.4 % | 21.4 % | 7.1 % |
-| 08 | 8.0 % | 9.1 % | 5.7 % |
-| 09 | 9.3 % | 10.5 % | 5.8 % |
-| 10a | 12.5 % | 12.5 % | 6.8 % |
-| 10b | 8.0 % | 10.2 % | 5.7 % |
+| 06 | 23.1 % | 23.1 % | 23.1 % |
+| 07 | 14.3 % | 21.4 % | 7.1 % |
+| 08 | 9.1 % | 6.8 % | 5.7 % |
+| 09 | 10.5 % | 9.3 % | 8.1 % |
+| 10a | 11.4 % | 14.8 % | 6.8 % |
+| 10b | 8.0 % | 9.1 % | 5.7 % |
 
 ** Aufnahmen und Pegelnormalisierung
 
-Hochpass 60 Hz (entfernt Gleichanteil), dann feste Verstärkung auf -20 dBFS Sprach-RMS, weicher Begrenzer bei -1 dBFS. Alle Modelle bekommen dieselben normalisierten Dateien.
+Hochpass 60 Hz mit weicher Flanke (entfernt Gleichanteil), dann feste Verstärkung auf -20 dBFS Sprach-RMS, weicher Begrenzer bei -1 dBFS. Alle Modelle bekommen dieselben normalisierten Dateien.
 
 | Aufnahme | Gerät | Dauer | Sprachpegel vorher | Verstärkung | Anteil begrenzt |
 |-
-| 01 | HyperX Cloud III (125 %) | 4.1 s | -27.9 dBFS | +7.9 dB | 0.54 % |
-| 02 | HyperX Cloud III (125 %) | 5.6 s | -28.1 dBFS | +8.1 dB | 0.35 % |
-| 03 | HyperX Cloud III (125 %) | 8.5 s | -27.8 dBFS | +7.8 dB | 0.59 % |
-| 04 | HyperX Cloud III (125 %) | 6.4 s | -26.4 dBFS | +6.4 dB | 0.44 % |
-| 05 | HyperX Cloud III (125 %) | 9.3 s | -27.7 dBFS | +7.7 dB | 0.51 % |
-| 06 | HyperX Cloud III (125 %) | 9.7 s | -25.8 dBFS | +5.8 dB | 0.56 % |
-| 07 | HyperX Cloud III (125 %) | 7.6 s | -27.2 dBFS | +7.2 dB | 0.45 % |
-| 08 | HyperX Cloud III (125 %) | 27.2 s | -27.0 dBFS | +7.0 dB | 0.49 % |
-| 09 | HyperX Cloud III (125 %) | 23.4 s | -27.6 dBFS | +7.6 dB | 0.41 % |
+| 01 | HyperX Cloud III (125 %) | 4.1 s | -27.9 dBFS | +7.9 dB | 0.53 % |
+| 02 | HyperX Cloud III (125 %) | 5.6 s | -28.0 dBFS | +8.0 dB | 0.32 % |
+| 03 | HyperX Cloud III (125 %) | 8.5 s | -27.8 dBFS | +7.8 dB | 0.6 % |
+| 04 | HyperX Cloud III (125 %) | 6.4 s | -26.3 dBFS | +6.3 dB | 0.43 % |
+| 05 | HyperX Cloud III (125 %) | 9.3 s | -27.6 dBFS | +7.6 dB | 0.52 % |
+| 06 | HyperX Cloud III (125 %) | 9.7 s | -25.8 dBFS | +5.8 dB | 0.57 % |
+| 07 | HyperX Cloud III (125 %) | 7.6 s | -27.2 dBFS | +7.2 dB | 0.44 % |
+| 08 | HyperX Cloud III (125 %) | 27.2 s | -27.0 dBFS | +7.0 dB | 0.51 % |
+| 09 | HyperX Cloud III (125 %) | 23.4 s | -27.5 dBFS | +7.5 dB | 0.41 % |
 | 10a | HyperX Cloud III (125 %) | 20.4 s | -31.1 dBFS | +11.1 dB | 0.53 % |
-| 10b | ThinkPad-Mikrofon (100 %) | 24.5 s | -42.9 dBFS | +22.9 dB | 0.33 % |
+| 10b | ThinkPad-Mikrofon (100 %) | 24.5 s | -42.7 dBFS | +22.7 dB | 0.31 % |
 
 * Transkripte je Aufnahme
 
@@ -76,13 +76,13 @@ Hochpass 60 Hz (entfernt Gleichanteil), dann feste Verstärkung auf -20 dBFS Spr
 | Quelle | WER norm | WER roh | Zeit | Text |
 |-
 | Referenz | | | | Heute habe ich endlich Sway auf meinem ThinkPad eingerichtet. |
-| Parakeet | 0.0 % | 10.0 % | 0.16 s | Heute habe ich endlich Sway auf meinem Thinkpad eingerichtet. |
-| Orukeet | 11.1 % | 10.0 % | 0.13 s | Heute habe ich endlich Sway auf meinem Thinkbett eingerichtet. |
-| Whisper | 0.0 % | 10.0 % | 6.04 s | Heute habe ich endlich Sway auf meinem Thinkpad eingerichtet. |
+| Parakeet | 0.0 % | 10.0 % | 0.17 s | Heute habe ich endlich Sway auf meinem Thinkpad eingerichtet. |
+| Orukeet | 11.1 % | 10.0 % | 0.13 s | Heute habe ich endlich Sway auf meinem Pinkbad eingerichtet. |
+| Whisper | 0.0 % | 10.0 % | 6.06 s | Heute habe ich endlich Sway auf meinem Thinkpad eingerichtet. |
 
 Abweichungen (normalisiert):
 - Parakeet: keine
-- Orukeet: =thinkpad → thinkbett=
+- Orukeet: =thinkpad → pinkbad=
 - Whisper: keine
 
 ** Aufnahme 02 (5.6 s, HyperX Cloud III (125 %))
@@ -90,13 +90,13 @@ Abweichungen (normalisiert):
 | Quelle | WER norm | WER roh | Zeit | Text |
 |-
 | Referenz | | | | Warum stürzt Bambu Studio eigentlich immer genau dann ab, wenn der Druck fast fertig ist? |
-| Parakeet | 6.7 % | 5.9 % | 0.18 s | Warum stürzt Bambo Studio eigentlich immer genau dann ab, wenn der Druck fast fertig ist? |
-| Orukeet | 6.7 % | 5.9 % | 0.15 s | Warum stürzt Bambo Studio eigentlich immer genau dann ab, wenn der Druck fast fertig ist? |
-| Whisper | 6.7 % | 5.9 % | 6.21 s | Warum stürzt Bamboo Studio eigentlich immer genau dann ab, wenn der Druck fast fertig ist? |
+| Parakeet | 6.7 % | 5.9 % | 0.20 s | Warum stürzt Bambo Studio eigentlich immer genau dann ab, wenn der Druck fast fertig ist? |
+| Orukeet | 6.7 % | 5.9 % | 0.15 s | Warum stürzt Bamboo Studio eigentlich immer genau dann ab, wenn der Druck fast fertig ist? |
+| Whisper | 6.7 % | 5.9 % | 6.17 s | Warum stürzt Bamboo Studio eigentlich immer genau dann ab, wenn der Druck fast fertig ist? |
 
 Abweichungen (normalisiert):
 - Parakeet: =bambu → bambo=
-- Orukeet: =bambu → bambo=
+- Orukeet: =bambu → bamboo=
 - Whisper: =bambu → bamboo=
 
 ** Aufnahme 03 (8.5 s, HyperX Cloud III (125 %))
@@ -104,12 +104,12 @@ Abweichungen (normalisiert):
 | Quelle | WER norm | WER roh | Zeit | Text |
 |-
 | Referenz | | | | Am 19. November habe ich Jupiter wieder auf Debian 13 umgestellt. Der Laptop hat 32 Gigabyte RAM und eine SSD mit einem Terabyte. |
-| Parakeet | 8.7 % | 7.7 % | 0.27 s | Am 19. November habe ich Jupyter wieder auf Debian 13 umgestellt. Der Laptop hat 32 GB RAM und eine SSD mit einem Terabyte. |
-| Orukeet | 8.7 % | 19.2 % | 0.24 s | Am neunzehnten November habe ich Jupiter wieder auf DBM dreizehn umgestellt. Der Laptop hat zweiunddrehig Gigabyte RAM und eine SSD mit einem Terabyte. |
-| Whisper | 8.7 % | 7.7 % | 6.54 s | Am 19. November habe ich Jupyter wieder auf Debian 13 umgestellt. Der Laptop hat 32 GB RAM und eine SSD mit einem Terabyte. |
+| Parakeet | 13.0 % | 11.5 % | 0.24 s | Am 19. November habe ich Jupyter wieder auf DBM 13 umgestellt. Der Laptop hat 32 GB RAM und eine SSD mit einem Terabyte. |
+| Orukeet | 8.7 % | 19.2 % | 0.22 s | Am neunzehnten November habe ich Jupiter wieder auf DBM dreizehn umgestellt. Der Laptop hat zweiunddrehig Gigabyte RAM und eine SSD mit einem Terabyte. |
+| Whisper | 8.7 % | 7.7 % | 6.45 s | Am 19. November habe ich Jupyter wieder auf Debian 13 umgestellt. Der Laptop hat 32 GB RAM und eine SSD mit einem Terabyte. |
 
 Abweichungen (normalisiert):
-- Parakeet: =jupiter → jupyter=; =gigabyte → gb=
+- Parakeet: =jupiter → jupyter=; =debian → dbm=; =gigabyte → gb=
 - Orukeet: =debian → dbm=; =zweiunddreißig → zweiunddrehig=
 - Whisper: =jupiter → jupyter=; =gigabyte → gb=
 
@@ -118,13 +118,13 @@ Abweichungen (normalisiert):
 | Quelle | WER norm | WER roh | Zeit | Text |
 |-
 | Referenz | | | | Waybar, fuzzel und kanshi laufen schon, nur die Benachrichtigungen über mako muss ich noch anpassen. |
-| Parakeet | 26.7 % | 33.3 % | 0.24 s | Waybar, Fuzzle und Kanji laufen schon. Nur die Benachrichtigungen bei Makeo muss ich noch anpassen. |
-| Orukeet | 26.7 % | 38.9 % | 0.17 s | Wayber, Fuzzle und Kanji laufen schon. Nur die Benachrichtigungen bei Mako muss ich noch anpassen. |
-| Whisper | 26.7 % | 33.3 % | 6.61 s | Weibar, Fuzzle und Kanji laufen schon. Nur die Benachrichtigungen über Makro muss ich noch anpassen. |
+| Parakeet | 26.7 % | 33.3 % | 0.20 s | Waybar, Fuzzle und Kanji laufen schon. Nur die Benachrichtigungen bei Makeo muss ich noch anpassen. |
+| Orukeet | 33.3 % | 38.9 % | 0.18 s | Waypa, Fuzzle und Kanji laufen schon. Nur die Benachrichtigungen bei Makro muss ich noch anpassen. |
+| Whisper | 26.7 % | 33.3 % | 6.52 s | Weibar, Fuzzle und Kanji laufen schon. Nur die Benachrichtigungen über Makro muss ich noch anpassen. |
 
 Abweichungen (normalisiert):
 - Parakeet: =fuzzel → fuzzle=; =kanshi → kanji=; =über mako → bei makeo=
-- Orukeet: =waybar fuzzel → wayber fuzzle=; =kanshi → kanji=; =über → bei=
+- Orukeet: =waybar fuzzel → waypa fuzzle=; =kanshi → kanji=; =über mako → bei makro=
 - Whisper: =waybar fuzzel → weibar fuzzle=; =kanshi → kanji=; =mako → makro=
 
 ** Aufnahme 05 (9.3 s, HyperX Cloud III (125 %))
@@ -132,13 +132,13 @@ Abweichungen (normalisiert):
 | Quelle | WER norm | WER roh | Zeit | Text |
 |-
 | Referenz | | | | In Org-mode lege ich mir ein Capture-Template an, das neue Notizen direkt in die inbox.org schreibt. Danach verschiebe ich sie per Refile an die richtige Stelle. |
-| Parakeet | 0.0 % | 16.1 % | 0.27 s | In Org Mode lege ich mir ein Capture Template an, das neue Notizen direkt in die Inbox.org schreibt. Danach verschiebe ich sie per Refile an die richtige Stelle. |
-| Orukeet | 0.0 % | 16.1 % | 0.24 s | In Org Mode lege ich mir ein Capture Template an, das neue Notizen direkt in die Inbox.org schreibt. Danach verschiebe ich sie per Refile an die richtige Stelle. |
-| Whisper | 0.0 % | 6.5 % | 7.27 s | In Org-Mode lege ich mir ein Capture-Template an, das neue Notizen direkt in die Inbox.org schreibt. Danach verschiebe ich sie per Refile an die richtige Stelle. |
+| Parakeet | 3.4 % | 16.1 % | 0.25 s | In Orc Mode lege ich mir ein Capture Template an, das neue Notizen direkt in die Inbox.org schreibt. Danach verschiebe ich sie per Refile an die richtige Stelle. |
+| Orukeet | 3.4 % | 16.1 % | 0.25 s | In Or Mode lege ich mir ein Capture Template an, das neue Notizen direkt in die Inbox.org schreibt. Danach verschiebe ich sie per Refile an die richtige Stelle. |
+| Whisper | 0.0 % | 6.5 % | 7.24 s | In Org-Mode lege ich mir ein Capture-Template an, das neue Notizen direkt in die Inbox.org schreibt. Danach verschiebe ich sie per Refile an die richtige Stelle. |
 
 Abweichungen (normalisiert):
-- Parakeet: keine
-- Orukeet: keine
+- Parakeet: =org → orc=
+- Orukeet: =org → or=
 - Whisper: keine
 
 ** Aufnahme 06 (9.7 s, HyperX Cloud III (125 %))
@@ -146,13 +146,13 @@ Abweichungen (normalisiert):
 | Quelle | WER norm | WER roh | Zeit | Text |
 |-
 | Referenz | | | | Die Datensicherung läuft per Hyper Backup von der großen Synology auf die zweite NAS. Zusätzlich gibt es Btrfs-Snapshots und einen Sync zu Google Drive. |
-| Parakeet | 16.0 % | 23.1 % | 0.27 s | Die Datensicherung läuft per Hyperbackup von der großen Synology auf die zweite NAS. Zusätzlich gibt es ButterFS, Snapshots und einen Süft zu Google Drive. |
-| Orukeet | 20.0 % | 26.9 % | 0.25 s | Die Datensicherung läuft per Hyperbackup von der großen Synology auf die zweite Nass. Zusätzlich gibt es ButterFS, Snapshots und einen Süft zu Google Drive. |
-| Whisper | 8.0 % | 23.1 % | 7.28 s | Die Datensicherung läuft per Hyper-Backup von der großen Synology auf die zweite Last. Zusätzlich gibt es ButterFS, Snapshots und einen Sync zu Google Drive. |
+| Parakeet | 16.0 % | 23.1 % | 0.26 s | Die Datensicherung läuft per Hyperbackup von der großen Synology auf die zweite NAS. Zusätzlich gibt es ButterFS, Snapshots und einen Süft zu Google Drive. |
+| Orukeet | 16.0 % | 23.1 % | 0.26 s | Die Datensicherung läuft per Hyperbackup von der großen Synology auf die zweite NAS. Zusätzlich gibt es ButterFS, Snapshots und einen Süft zu Google Drive. |
+| Whisper | 8.0 % | 23.1 % | 7.25 s | Die Datensicherung läuft per Hyper-Backup von der großen Synology auf die zweite Last. Zusätzlich gibt es ButterFS, Snapshots und einen Sync zu Google Drive. |
 
 Abweichungen (normalisiert):
 - Parakeet: =hyper → hyperbackup=; =−backup=; =btrfs → butterfs=; =sync → süft=
-- Orukeet: =hyper → hyperbackup=; =−backup=; =nas → nass=; =btrfs → butterfs=; =sync → süft=
+- Orukeet: =hyper → hyperbackup=; =−backup=; =btrfs → butterfs=; =sync → süft=
 - Whisper: =nas → last=; =btrfs → butterfs=
 
 ** Aufnahme 07 (7.6 s, HyperX Cloud III (125 %))
@@ -160,9 +160,9 @@ Abweichungen (normalisiert):
 | Quelle | WER norm | WER roh | Zeit | Text |
 |-
 | Referenz | | | | Die Bildschirmhelligkeitssteuerung, die Tastaturbeleuchtung und die Energiesparfunktionen funktionieren unter Wayland inzwischen problemlos. |
-| Parakeet | 16.7 % | 21.4 % | 0.23 s | Die Bildschirmhelligkeitssteuerung die Tastaturbeleuchtung und die Energiesparfunktionen funktionieren und Wayland inzwischen Probleme. |
-| Orukeet | 25.0 % | 21.4 % | 0.20 s | Die Bildschirmhelligkeitssteuerung, die Tastaturbeleuchtung und die Energiesparfunktion funktionieren und Wayland inzwischen probleme. |
-| Whisper | 8.3 % | 7.1 % | 7.28 s | Die Bildschirmhelligkeitssteuerung, die Tastaturbeleuchtung und die Energiesparfunktion funktionieren unter Wayland inzwischen problemlos. |
+| Parakeet | 16.7 % | 14.3 % | 0.24 s | Die Bildschirmhelligkeitssteuerung, die Tastaturbeleuchtung und die Energiesparfunktionen funktionieren und Wayland inzwischen Probleme. |
+| Orukeet | 25.0 % | 21.4 % | 0.22 s | Die Bildschirmhelligkeitssteuerung, die Tastaturbeleuchtung und die Energiesparfunktion funktionieren und Wayland inzwischen probleme. |
+| Whisper | 8.3 % | 7.1 % | 7.24 s | Die Bildschirmhelligkeitssteuerung, die Tastaturbeleuchtung und die Energiesparfunktion funktionieren unter Wayland inzwischen problemlos. |
 
 Abweichungen (normalisiert):
 - Parakeet: =unter → und=; =problemlos → probleme=
@@ -174,13 +174,13 @@ Abweichungen (normalisiert):
 | Quelle | WER norm | WER roh | Zeit | Text |
 |-
 | Referenz | | | | Seit ein paar Wochen bin ich wieder bei Emacs gelandet. Eigentlich hatte ich mich im Sommer ja verabschiedet, aber irgendwie lässt mich dieser alte Freund nicht los. Diesmal möchte ich etwas ausprobieren, das ich bei Sacha Chua gesehen habe: Texte nicht tippen, sondern diktieren. Die Spracherkennung läuft dabei komplett lokal auf meinem Laptop, ohne Cloud und ohne Grafikkarte. Das Modell heißt Parakeet und kommt von NVIDIA. Ob es mit meinem norddeutschen Genuschel klarkommt, wird sich zeigen. |
-| Parakeet | 7.9 % | 8.0 % | 0.66 s | Seit ein paar Wochen bin ich wieder bei E-Macs gelandet. Eigentlich hatte ich mich im Sommer ja verabschiedet, aber irgendwie lässt mich dieser alte Freund nicht los. Diesmal möchte ich etwas ausbringen, das ich bei Sascha Chuha gesehen habe. Texte nicht tippen, sondern diktieren. Die Spracherkennung läuft dabei komplett lokal auf meinem Laptop, ohne Cloud und ohne Grafikkarte. Das Modell heißt Parakit und kommt von Nvidia. Ob es mit meinem norddeutschen Genuschel klarkommt, wird sich zeigen. |
-| Orukeet | 6.6 % | 9.1 % | 0.70 s | Seit ein paar Wochen bin ich wieder bei E-Mex gelandet. Eigentlich hatte ich mich im Sommer ja verabschiedet, aber irgendwie lässt mich dieser alte Freund nicht los. Diesmal möchte ich etwas ausbrennen, das ich bei Sascha Chua gesehen habe. Texte nicht tippen, sondern diktieren. Die Spracherkennung läuft dabe komplett lokal auf meinem Laptop. Ohne Cloud und ohne Grafikkarte. Das Modell heißt Parakeet und kommt von Nvidia. Ob es mit meinem norddeutschen Genuschel klarkommt, wird sich zeigen. |
-| Whisper | 3.9 % | 5.7 % | 8.11 s | Seit ein paar Wochen bin ich wieder bei Emacs gelandet. Eigentlich hatte ich mich im Sommer ja verabschiedet, aber irgendwie lässt mich dieser alte Freund nicht los. Diesmal möchte ich etwas ausbrennen, das ich bei Sascha Chua gesehen habe. Texte nicht tippen, sondern diktieren. Die Spracherkennung läuft dabei komplett lokal auf meinem Laptop, ohne Cloud und ohne Grafikkarte. Das Modell heißt Parakid und kommt von Nvidia. Ob es mit meinem norddeutschen Genuschel klarkommt, wird sich zeigen. |
+| Parakeet | 9.2 % | 9.1 % | 0.63 s | Seit ein paar Wochen bin ich wieder bei E-Mac gelandet. Eigentlich hatte ich mich im Sommer ja verabschiedet, aber irgendwie lässt mich dieser alte Freund nicht los. Diesmal möchte ich etwas ausbringen, das ich bei Sascha Chuha gesehen habe. Texte nicht tippen, sondern diktieren. Die Spracherkennung läuft komplett lokal auf meinem Laptop, ohne Cloud und ohne Grafikkarte. Das Modell heißt Parakit und kommt von Nvidia. Ob es mit meinem norddeutschen Genuschel klarkommt, wird sich zeigen. |
+| Orukeet | 6.6 % | 6.8 % | 0.70 s | Seit ein paar Wochen bin ich wieder bei E-Mex gelandet. Eigentlich hatte ich mich im Sommer ja verabschiedet, aber irgendwie lässt mich dieser alte Freund nicht los. Diesmal möchte ich etwas ausbrennen, das ich bei Sascha Chua gesehen habe. Texte nicht tippen, sondern diktieren. Die Spracherkennung läuft dabei komplett lokal auf meinem Laptop, ohne Cloud und ohne Grafikkarte. Das Modell heißt Parakit und kommt von Nvidia. Ob es mit meinem norddeutschen Genuschel klarkommt, wird sich zeigen. |
+| Whisper | 3.9 % | 5.7 % | 8.21 s | Seit ein paar Wochen bin ich wieder bei Emacs gelandet. Eigentlich hatte ich mich im Sommer ja verabschiedet, aber irgendwie lässt mich dieser alte Freund nicht los. Diesmal möchte ich etwas ausbrennen, das ich bei Sascha Chua gesehen habe. Texte nicht tippen, sondern diktieren. Die Spracherkennung läuft dabei komplett lokal auf meinem Laptop, ohne Cloud und ohne Grafikkarte. Das Modell heißt Parakid und kommt von Nvidia. Ob es mit meinem norddeutschen Genuschel klarkommt, wird sich zeigen. |
 
 Abweichungen (normalisiert):
-- Parakeet: =+e=; =emacs → macs=; =ausprobieren → ausbringen=; =sacha chua → sascha chuha=; =parakeet → parakit=
-- Orukeet: =+e=; =emacs → mex=; =ausprobieren → ausbrennen=; =sacha → sascha=; =dabei → dabe=
+- Parakeet: =+e=; =emacs → mac=; =ausprobieren → ausbringen=; =sacha chua → sascha chuha=; =−dabei=; =parakeet → parakit=
+- Orukeet: =+e=; =emacs → mex=; =ausprobieren → ausbrennen=; =sacha → sascha=; =parakeet → parakit=
 - Whisper: =ausprobieren → ausbrennen=; =sacha → sascha=; =parakeet → parakid=
 
 ** Aufnahme 09 (23.4 s, HyperX Cloud III (125 %))
@@ -188,13 +188,13 @@ Abweichungen (normalisiert):
 | Quelle | WER norm | WER roh | Zeit | Text |
 |-
 | Referenz | | | | Ich gebe es zu: Mit dem Distro-Hopping hatte ich in diesem Herbst ein kleines Problem. Tumbleweed, Fedora, Ubuntu, LMDE und wieder zurück zu Debian. Meine Freundin hat irgendwann aufgehört zu fragen, welches Linux gerade läuft. Inzwischen bin ich aber angekommen. Debian ist ruhig, die Updates laufen nebenbei durch, und mit Sway habe ich endlich einen Desktop, der genau das macht, was ich will. Mal sehen, wie lange dieser Vorsatz hält. |
-| Parakeet | 4.2 % | 9.3 % | 0.54 s | Ich gebe es zu, mit dem Distro Hopping hatte ich in diesem Herbst ein kleines Problem. Tumbleweed, Fedora, Ubuntu, LMDE und wieder zurück zu Debian. Meine Freundin hatte irgendwann aufgehört zu fragen, welches Linux gerade läuft. Zwischen bin ich aber angekommen, Debian ist ruhig, die Updates laufen dembei durch, und mit Sway habe ich endlich einen Desktop, der genau das macht, was ich will. Mal sehen, wie lange dieser Vorsatz hält. |
-| Orukeet | 9.9 % | 10.5 % | 0.58 s | Ich gebe es zu, mit dem Distrohopping hatte ich in diesem Herbst ein kleines Problem. Tumbleweet, Fedora, Ubuntu, LMDE und wieder zurück zu Debian. Meine Freundin hatte irgendwann aufgehört zu fragen, welches Linux gerade läuft. Zwischen bin ich aber angekommen, Debian ist ruhig, die Updates laufen dembei durch, und mit zwei habe ich endlich einen Desktop, der genau das macht, was ich will. Mal sehen, wie lange dieser Vorsatz hält. |
-| Whisper | 1.4 % | 5.8 % | 7.88 s | Ich gebe es zu, mit dem Distro-Hopping hatte ich in diesem Herbst ein kleines Problem. Tumbleweed, Fedora, Ubuntu, LMDE und wieder zurück zu Debian. Meine Freundin hatte irgendwann aufgehört zu fragen, welches Linux gerade läuft. Inzwischen bin ich aber angekommen, Debian ist ruhig, die Updates laufen nebenbei durch und mit Sway habe ich endlich einen Desktop, der genau das macht, was ich will. Mal sehen, wie lange dieser Vorsatz hält. |
+| Parakeet | 4.2 % | 10.5 % | 0.54 s | Ich gebe es zu, mit dem Distro Hopping hatte ich in diesem Herbst ein kleines Problem. Tumblebeat, Fedora, Ubuntu, LMDE und wieder zurück zu Debian. Meine Freundin hatte irgendwann aufgehört zu fragen, welches Linux gerade läuft. Inzwischen bin ich aber angekommen, Debian ist ruhig, die Updates laufen dembei durch und mit Sway habe ich endlich einen Desktop, der genau das macht, was ich will. Mal sehen, wie lange dieser Vorsatz hält. |
+| Orukeet | 8.5 % | 9.3 % | 0.58 s | Ich gebe es zu, mit dem Distrohopping hatte ich in diesem Herbst ein kleines Problem. Tumbleweed, Fedora, Ubuntu, LMDE und wieder zurück zu Debian. Meine Freundin hatte irgendwann aufgehört zu fragen, welches Linux gerade läuft. Zwischen bin ich aber angekommen, Debian ist ruhig, die Updates laufen dembei durch, und mit zwei habe ich endlich einen Desktop, der genau das macht, was ich will. Mal sehen, wie lange dieser Vorsatz hält. |
+| Whisper | 1.4 % | 8.1 % | 8.03 s | Ich gebe es zu, mit dem Distro Hopping hatte ich in diesem Herbst ein kleines Problem. Tumbleweed, Fedora, Ubuntu, LMDE und wieder zurück zu Debian. Meine Freundin hatte irgendwann aufgehört zu fragen, welches Linux gerade läuft. Inzwischen bin ich aber angekommen, Debian ist ruhig, die Updates laufen nebenbei durch und mit Sway habe ich endlich einen Desktop, der genau das macht, was ich will. Mal sehen, wie lange dieser Vorsatz hält. |
 
 Abweichungen (normalisiert):
-- Parakeet: =hat → hatte=; =inzwischen → zwischen=; =nebenbei → dembei=
-- Orukeet: =distro → distrohopping=; =−hopping=; =tumbleweed → tumbleweet=; =hat → hatte=; =inzwischen → zwischen=; =nebenbei → dembei=; =sway → zwei=
+- Parakeet: =tumbleweed → tumblebeat=; =hat → hatte=; =nebenbei → dembei=
+- Orukeet: =distro → distrohopping=; =−hopping=; =hat → hatte=; =inzwischen → zwischen=; =nebenbei → dembei=; =sway → zwei=
 - Whisper: =hat → hatte=
 
 ** Aufnahme 10a (20.4 s, HyperX Cloud III (125 %))
@@ -202,25 +202,25 @@ Abweichungen (normalisiert):
 | Quelle | WER norm | WER roh | Zeit | Text |
 |-
 | Referenz | | | | Seit ein paar Wochen bin ich wieder bei Emacs gelandet. Eigentlich hatte ich mich im Sommer ja verabschiedet, aber irgendwie lässt mich dieser alte Freund nicht los. Diesmal möchte ich etwas ausprobieren, das ich bei Sacha Chua gesehen habe: Texte nicht tippen, sondern diktieren. Die Spracherkennung läuft dabei komplett lokal auf meinem Laptop, ohne Cloud und ohne Grafikkarte. Das Modell heißt Parakeet und kommt von NVIDIA. Ob es mit meinem norddeutschen Genuschel klarkommt, wird sich zeigen. |
-| Parakeet | 11.8 % | 12.5 % | 0.50 s | Seit ein paar Wochen bin ich wieder bei EMAX gelandet. Eigentlich hatte ich mich im Sommer ja verabschiedet, aber irgendwie lässt mich dieser alte Freund nicht los. Diesmal möchte ich etwas auswählen, das ich bei Sasha Chua gesehen habe. Texte nicht tippen, sondern diktieren. Die Spracherkannung läuft dabei komplett lokal auf meinem Laptop, ohne Cloud und ohne Grafikkarte. Das Modell heißt Parakito, Kopf und Nvidia. Ob es mit meinem norddeutschen Genusche klarkommt, wird sich zeigen. |
-| Orukeet | 11.8 % | 12.5 % | 0.50 s | Seit ein paar Wochen bin ich wieder bei EMAX gelandet. Eigentlich hatte ich mich im Sommerjahr verabschiedet, aber irgendwie lässt mich dieser alte Freund nicht los. Diesmal möchte ich etwas auswählen, das ich bei Sassworth Chua gesehen habe. Texte nicht tippen, sondern diktieren. Die Spracherkennung läuft dabei komplett lokal auf meinem Laptop, ohne Cloud und ohne Grafikkarte. Das Modell heißt Paragit und Kopf und Nvidia. Ob es mit meinem norddeutschen Genusche klarkommt, wird sich zeigen. |
-| Whisper | 5.3 % | 6.8 % | 8.14 s | Seit ein paar Wochen bin ich wieder bei Emacs gelandet. Eigentlich hatte ich mich im Sommer ja verabschiedet, aber irgendwie lässt mich dieser alte Freund nicht los. Diesmal möchte ich etwas ausruhen, das ich bei Sascha Chua gesehen habe. Texte nicht tippen, sondern diktieren. Spracherkennung läuft dabei komplett lokal auf meinem Laptop, ohne Cloud und ohne Grafikkarte. Das Modell heißt Parakid und kommt von Nvidia. Ob es mit meinem norddeutschen Genuschel klarkommt, wird sich zeigen. |
+| Parakeet | 10.5 % | 11.4 % | 0.47 s | Seit ein paar Wochen bin ich wieder bei EMAX gelandet. Eigentlich hatte ich mich im Sommer ja verabschiedet, aber irgendwie lässt mich dieser alte Freund nicht los. Diesmal möchte ich etwas auswählen, das ich bei Sasha Chua gesehen habe. Texte nicht tippen, sondern diktieren. Die Spracherkennung läuft dabei komplett lokal auf meinem Laptop, ohne Cloud und ohne Grafikkarte. Das Modell heißt Parakito, Kopf und Nvidia. Ob es mit meinem norddeutschen Genusche klarkommt, wird sich zeigen. |
+| Orukeet | 14.5 % | 14.8 % | 0.51 s | Seit ein paar Wochen bin ich wieder bei EMAX gelandet. Eigentlich hatte ich mich im Sommerjahr verabschiedet, aber irgendwie lässt mich dieser alte Freund nicht los. Diesmal möchte ich etwas auswählen, das ich Bazaschua gesehen habe. Texte nicht tippen, sondern diktieren. Die Spracherkennung läuft dabei komplett lokal auf meinem Laptop, ohne Cloud und ohne Grafikkarte. Das Modell heißt Parakit und Kopf und Nvidia. Ob es mit meinem norddeutschen Genusche klarkommt, wird sich zeigen. |
+| Whisper | 5.3 % | 6.8 % | 8.18 s | Seit ein paar Wochen bin ich wieder bei Emacs gelandet. Eigentlich hatte ich mich im Sommer ja verabschiedet, aber irgendwie lässt mich dieser alte Freund nicht los. Diesmal möchte ich etwas ausführen, das ich bei Sascha Chua gesehen habe. Texte nicht tippen, sondern diktieren. Spracherkennung läuft dabei komplett lokal auf meinem Laptop, ohne Cloud und ohne Grafikkarte. Das Modell heißt Parakid und kommt von Nvidia. Ob es mit meinem norddeutschen Genuschel klarkommt, wird sich zeigen. |
 
 Abweichungen (normalisiert):
-- Parakeet: =emacs → emax=; =ausprobieren → auswählen=; =sacha → sasha=; =spracherkennung → spracherkannung=; =+parakito=; =parakeet → kopf=; =−kommt von=; =genuschel → genusche=
-- Orukeet: =emacs → emax=; =sommer → sommerjahr=; =−ja=; =ausprobieren → auswählen=; =sacha → sassworth=; =parakeet → paragit=; =kommt von → kopf und=; =genuschel → genusche=
-- Whisper: =ausprobieren → ausruhen=; =sacha → sascha=; =−die=; =parakeet → parakid=
+- Parakeet: =emacs → emax=; =ausprobieren → auswählen=; =sacha → sasha=; =+parakito=; =parakeet → kopf=; =−kommt von=; =genuschel → genusche=
+- Orukeet: =emacs → emax=; =sommer → sommerjahr=; =−ja=; =ausprobieren → auswählen=; =bei → bazaschua=; =−sacha chua=; =parakeet → parakit=; =kommt von → kopf und=; =genuschel → genusche=
+- Whisper: =ausprobieren → ausführen=; =sacha → sascha=; =−die=; =parakeet → parakid=
 
 ** Aufnahme 10b (24.5 s, ThinkPad-Mikrofon (100 %))
 
 | Quelle | WER norm | WER roh | Zeit | Text |
 |-
 | Referenz | | | | Seit ein paar Wochen bin ich wieder bei Emacs gelandet. Eigentlich hatte ich mich im Sommer ja verabschiedet, aber irgendwie lässt mich dieser alte Freund nicht los. Diesmal möchte ich etwas ausprobieren, das ich bei Sacha Chua gesehen habe: Texte nicht tippen, sondern diktieren. Die Spracherkennung läuft dabei komplett lokal auf meinem Laptop, ohne Cloud und ohne Grafikkarte. Das Modell heißt Parakeet und kommt von NVIDIA. Ob es mit meinem norddeutschen Genuschel klarkommt, wird sich zeigen. |
-| Parakeet | 6.6 % | 8.0 % | 0.58 s | Seit ein paar Wochen bin ich wieder bei E-MAX gelandet. Eigentlich hatte ich mich im Sommer ja verabschiedet, aber irgendwie lässt mich dieser alte Freund nicht los. Diesmal möchte ich etwas ausprobieren, das ich bei Sascha Chua gesehen habe. Texte nicht tippen, sondern diktieren. Die Spracherkannung läuft dabei komplett lokal auf meinem Laptop, ohne Cloud und ohne Grafikkarte. Das Modell heißt Parakit und kommt von Nvidia. Ob es mit meinem Norddeutschen Genuschel klarkommt, wird sich zeigen. |
-| Orukeet | 7.9 % | 10.2 % | 0.62 s | Seit ein paar Wochen bin ich wieder bei E-Mex gelandet. Eigentlich hatte ich mich im Sommer ja verabschiedet, aber irgendwie lässt mich dieser alte Freund nicht los. Diesmal möchte ich etwas ausbilden, das ich bei Sascha Chua gesehen habe. Texte nicht tippen, sondern diktieren. Die Spracherkannung läuft dabei komplett lokal auf meinem Laptop, ohne Cloud und ohne Grafikkarte. Das Modell heißt Parakito und kommt von Nvidia. Ob es mit meinem Norddeutschen genuschel klarkommt, wird sich zeigen. |
-| Whisper | 3.9 % | 5.7 % | 8.08 s | Seit ein paar Wochen bin ich wieder bei Emacs gelandet. Eigentlich hatte ich mich im Sommer ja verabschiedet, aber irgendwie lässt mich dieser alte Freund nicht los. Diesmal möchte ich etwas auswählen, das ich bei Sascha Chua gesehen habe. Texte nicht tippen, sondern diktieren. Die Spracherkennung läuft dabei komplett lokal auf meinem Laptop, ohne Cloud und ohne Grafikkarte. Das Modell heißt Parakid und kommt von Nvidia. Ob es mit meinem norddeutschen Genuschel klarkommt, wird sich zeigen. |
+| Parakeet | 6.6 % | 8.0 % | 0.58 s | Seit ein paar Wochen bin ich wieder bei E-MX gelandet. Eigentlich hatte ich mich im Sommer ja verabschiedet, aber irgendwie lässt mich dieser alte Freund nicht los. Diesmal möchte ich etwas ausprobieren, das ich bei Sascha Chua gesehen habe. Texte nicht tippen, sondern diktieren. Die Spracherkannung läuft dabei komplett lokal auf meinem Laptop, ohne Cloud und ohne Grafikkarte. Das Modell heißt Parakit und kommt von Nvidia. Ob es mit meinem Norddeutschen Genuschel klarkommt, wird sich zeigen. |
+| Orukeet | 7.9 % | 9.1 % | 0.62 s | Seit ein paar Wochen bin ich wieder bei E-Mex gelandet. Eigentlich hatte ich mich im Sommer ja verabschiedet, aber irgendwie lässt mich dieser alte Freund nicht los. Diesmal möchte ich etwas auswählen, das ich bei Sascha Chua gesehen habe. Texte nicht tippen, sondern diktieren. Die Spracherkannung läuft dabei komplett lokal auf meinem Laptop, ohne Cloud und ohne Grafikkarte. Das Modell heißt Parakit und kommt von Nvidia. Ob es mit meinem Norddeutschen Genuschel klarkommt, wird sich zeigen. |
+| Whisper | 3.9 % | 5.7 % | 8.23 s | Seit ein paar Wochen bin ich wieder bei Emacs gelandet. Eigentlich hatte ich mich im Sommer ja verabschiedet, aber irgendwie lässt mich dieser alte Freund nicht los. Diesmal möchte ich etwas auswählen, das ich bei Sascha Chua gesehen habe. Texte nicht tippen, sondern diktieren. Die Spracherkennung läuft dabei komplett lokal auf meinem Laptop, ohne Cloud und ohne Grafikkarte. Das Modell heißt Parakid und kommt von Nvidia. Ob es mit meinem norddeutschen Genuschel klarkommt, wird sich zeigen. |
 
 Abweichungen (normalisiert):
-- Parakeet: =+e=; =emacs → max=; =sacha → sascha=; =spracherkennung → spracherkannung=; =parakeet → parakit=
-- Orukeet: =+e=; =emacs → mex=; =ausprobieren → ausbilden=; =sacha → sascha=; =spracherkennung → spracherkannung=; =parakeet → parakito=
+- Parakeet: =+e=; =emacs → mx=; =sacha → sascha=; =spracherkennung → spracherkannung=; =parakeet → parakit=
+- Orukeet: =+e=; =emacs → mex=; =ausprobieren → auswählen=; =sacha → sascha=; =spracherkennung → spracherkannung=; =parakeet → parakit=
 - Whisper: =ausprobieren → auswählen=; =sacha → sascha=; =parakeet → parakid=
