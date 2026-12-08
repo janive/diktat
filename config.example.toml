@@ -25,6 +25,22 @@ stille_dbfs = -50.0
 # Nach dem Stopp noch so lange weiter aufnehmen (letzte Silbe).
 nachlauf_ms = 200
 
+[diktat]
+# Fortlaufendes Diktat: Schnitt an Sprechpausen (Silero-VAD).
+vad_modell = "~/.local/share/diktat/modelle/silero-vad/silero_vad.onnx"
+schwelle = 0.5          # VAD-Wahrscheinlichkeit, ab der es »Sprache« ist
+stille_ms = 700         # so lange Pause beendet einen Abschnitt
+vorlauf_ms = 300        # vor Sprachbeginn mitnehmen (Wortanfänge)
+max_segment_s = 25.0    # länger ohne Pause: Schnitt an der leisesten Stelle
+min_sprache_ms = 400    # kürzere Abschnitte verwerfen (Räuspern, Klicks)
+
+[sicherung]
+# Jede Diktatsitzung: Aufnahme (WAV) und Transkript in ordner/JJJJ-MM-TT_HHMMSS/.
+# Nur für mich lesbar (0700). Neu erkennen: C-c D f, Datei dort auswählen.
+aktiv = true
+ordner = "~/.cache/diktat"
+tage = 14               # ältere Sitzungen werden automatisch gelöscht
+
 [normalisierung]
 # Pegel vor der Erkennung vereinheitlichen (Hochpass, Verstärkung, Begrenzer).
 aktiv = true

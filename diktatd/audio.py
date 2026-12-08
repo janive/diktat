@@ -138,8 +138,13 @@ class Aufnahme:
     Audiodatei setzen; dann spielt ffmpeg sie in Echtzeit statt pw-record ab.
     """
 
-    def __init__(self, ziel: str | None):
+    def __init__(self, ziel: str | None, bei_daten=None, sammeln: bool = True):
+        """bei_daten: wird mit jedem gelesenen Stück (bytes) aufgerufen.
+        sammeln=False: nichts im Speicher behalten (Diktatmodus; die Daten
+        gehen über bei_daten in Segmentierer und Sicherung)."""
         self.ziel = ziel
+        self.bei_daten = bei_daten
+        self.sammeln = sammeln
         self.puffer = bytearray()
         self.proc = None
         self.leser = None
@@ -162,7 +167,10 @@ class Aufnahme:
 
     async def _lies(self):
         while chunk := await self.proc.stdout.read(8192):
-            self.puffer += chunk
+            if self.bei_daten:
+                self.bei_daten(chunk)
+            if self.sammeln:
+                self.puffer += chunk
 
     def laeuft(self) -> bool:
         return self.proc is not None and self.proc.returncode is None

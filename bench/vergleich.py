@@ -25,7 +25,6 @@ Aufruf (mit dem venv):
 
 import argparse
 import json
-import os
 import re
 import resource
 import subprocess

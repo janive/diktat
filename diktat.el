@@ -15,19 +15,29 @@
 ;; Das Protokoll ist bewusst einfach: jede Nachricht ist ein JSON-Objekt in
 ;; einer Zeile.
 ;;
-;;   Emacs -> Dienst:  {"cmd": "start", "mode": "ptt"}   {"cmd": "stop"}
-;;                     {"cmd": "abbrechen"}              {"cmd": "status"}
-;;   Dienst -> Emacs:  {"event": "aufnahme", "geraet": "…"}  {"event": "erkenne"}
+;;   Emacs -> Dienst:  {"cmd": "start", "mode": "ptt"}     (oder "diktat")
+;;                     {"cmd": "datei", "pfad": "…"}       {"cmd": "stop"}
+;;                     {"cmd": "abbrechen"}                {"cmd": "status"}
+;;   Dienst -> Emacs:  {"event": "aufnahme", "modus": "…"}  {"event": "erkenne"}
 ;;                     {"event": "segment", "nr": 1, "text": "…"}
 ;;                     {"event": "fertig"}    {"event": "abgebrochen"}
+;;                     {"event": "hinweis", "meldung": "…"}
 ;;                     {"event": "fehler", "meldung": "…"}
 ;;
 ;; Befehle:
 ;;
-;;   `diktat-ptt-toggle'  Erster Aufruf startet die Aufnahme, zweiter stoppt
-;;                        sie.  Der Text erscheint dort, wo der Cursor beim
-;;                        Start stand – auch wenn man inzwischen woanders ist.
-;;   `diktat-abbrechen'   Aufnahme verwerfen, nichts einfügen.
+;;   `diktat-ptt-toggle'  Push-to-Talk: erster Aufruf startet die Aufnahme,
+;;                        zweiter stoppt sie.  Der Text erscheint dort, wo
+;;                        der Cursor beim Start stand – auch wenn man
+;;                        inzwischen woanders ist.
+;;   `diktat-toggle'      Fortlaufendes Diktat ein/aus: Der Text erscheint
+;;                        abschnittsweise an jeder Sprechpause, während man
+;;                        weiterspricht.
+;;   `diktat-stop'        Laufende Aufnahme beenden (beide Modi).
+;;   `diktat-abbrechen'   Aufnahme verwerfen; noch nicht eingefügter Text
+;;                        entfällt.
+;;   `diktat-datei-transkribieren'
+;;                        Audiodatei erkennen lassen, Text an Point einfügen.
 ;;   `diktat-status'      Zustand des Dienstes anzeigen.
 ;;
 ;; Einrichtung (siehe README.org):
@@ -35,7 +45,7 @@
 ;;   (add-to-list 'load-path "~/git/diktat")
 ;;   (require 'diktat)
 ;;   (diktat-mode 1)                                 ; Anzeige in der Mode-Line
-;;   (keymap-global-set "C-c D" diktat-befehle-map)  ; C-c D p, C-c D k, …
+;;   (keymap-global-set "C-c D" diktat-befehle-map)  ; C-c D p, C-c D d, …
 
 ;;; Code:
 
@@ -54,6 +64,13 @@
                         (format "/run/user/%d" (user-uid))))
   "Pfad zum Unix-Socket von diktatd."
   :type 'file)
+
+(defcustom diktat-sicherung-ordner
+  (expand-file-name "diktat" (or (getenv "XDG_CACHE_HOME") "~/.cache"))
+  "Ordner mit den Sicherungen des Diktatmodus.
+`diktat-datei-transkribieren' schlägt ihn als Startordner vor, damit
+sich eine gesicherte Aufnahme leicht neu erkennen lässt."
+  :type 'directory)
 
 (defcustom diktat-text-functions nil
   "Funktionen, die erkannten Text vor dem Einfügen bearbeiten.
@@ -78,6 +95,9 @@ nil       – keine Sitzung
 `startet' – Start gesendet, Bestätigung steht noch aus
 `aufnahme'– Dienst nimmt auf
 `erkenne' – Aufnahme beendet, Dienst erkennt den Text")
+
+(defvar diktat--modus nil
+  "Art der aktuellen Sitzung: `ptt', `diktat' oder `datei'.")
 
 (defvar diktat--marker nil
   "Marker an der Stelle, an der der erkannte Text eingefügt wird.
@@ -153,6 +173,7 @@ eine verständliche Fehlermeldung."
        ;; Hinweis z. B., wenn der Dienst auf ein anderes Mikrofon ausweicht.
        (when-let* ((hinweis (alist-get 'hinweis nachricht)))
          (message "diktat: %s" hinweis)))
+      ("hinweis" (message "diktat: %s" (alist-get 'meldung nachricht)))
       ("erkenne" (diktat--setze-zustand 'erkenne))
       ("segment" (diktat--einfuegen (alist-get 'text nachricht)))
       ("fertig" (diktat--ende))
@@ -182,8 +203,27 @@ eine verständliche Fehlermeldung."
   (when (markerp diktat--marker)
     ;; Ein Marker, der nirgends mehr hinzeigt, kostet beim Editieren keine Zeit.
     (set-marker diktat--marker nil))
-  (setq diktat--marker nil)
+  (setq diktat--marker nil
+        diktat--modus nil)
   (diktat--setze-zustand nil))
+
+(defun diktat--beginne (modus befehl)
+  "Neue Sitzung in MODUS an Point beginnen und BEFEHL an diktatd senden."
+  (barf-if-buffer-read-only)
+  (diktat--verbinden)
+  ;; copy-marker mit t: Einfügetyp »wandert mit«, siehe `diktat--einfuegen'.
+  (setq diktat--marker (copy-marker (point) t)
+        diktat--modus modus)
+  (diktat--setze-zustand (if (eq modus 'datei) 'erkenne 'startet))
+  (diktat--senden befehl))
+
+(defun diktat--laeuft-meldung ()
+  "Meldung, was gerade läuft (für Befehle, die jetzt nicht passen)."
+  (message "diktat: %s läuft gerade (abbrechen: %s)"
+           (pcase diktat--modus
+             ('ptt "Push-to-Talk") ('diktat "Diktat") ('datei "Dateierkennung")
+             (_ "eine Sitzung"))
+           (substitute-command-keys "\\[diktat-abbrechen]")))
 
 ;;;; Text einfügen
 
@@ -245,22 +285,62 @@ erkennt diktatd den Text und er erscheint an dieser Stelle – auch wenn
 der Cursor inzwischen woanders steht oder der Puffer gewechselt wurde.
 Mit \\[undo] im Zielpuffer lässt er sich wieder entfernen."
   (interactive)
-  (pcase diktat--zustand
-    ('nil
-     (barf-if-buffer-read-only)
-     (diktat--verbinden)
-     ;; copy-marker mit t: Einfügetyp »wandert mit«, siehe `diktat--einfuegen'.
-     (setq diktat--marker (copy-marker (point) t))
-     (diktat--setze-zustand 'startet)
-     (diktat--senden '(:cmd "start" :mode "ptt")))
-    ('aufnahme
-     (diktat--senden '(:cmd "stop")))
-    ('startet (message "diktat: Aufnahme startet gerade …"))
-    ('erkenne (message "diktat: Erkennung läuft noch …"))))
+  (cond
+   ((null diktat--zustand)
+    (diktat--beginne 'ptt '(:cmd "start" :mode "ptt")))
+   ((not (eq diktat--modus 'ptt)) (diktat--laeuft-meldung))
+   ((eq diktat--zustand 'aufnahme) (diktat--senden '(:cmd "stop")))
+   ((eq diktat--zustand 'startet) (message "diktat: Aufnahme startet gerade …"))
+   (t (message "diktat: Erkennung läuft noch …"))))
+
+;;;###autoload
+(defun diktat-toggle ()
+  "Fortlaufendes Diktat ein- bzw. ausschalten.
+Der Dienst nimmt durchgehend auf und schneidet an Sprechpausen.  Jeder
+Abschnitt erscheint an der Startposition, sobald er erkannt ist, während
+man weiterspricht; jeder ist eine eigene Undo-Gruppe.  Beim Ausschalten
+wird der letzte Abschnitt noch erkannt und eingefügt.
+Aufnahme und Text sichert der Dienst unter `diktat-sicherung-ordner'."
+  (interactive)
+  (cond
+   ((null diktat--zustand)
+    (diktat--beginne 'diktat '(:cmd "start" :mode "diktat")))
+   ((not (eq diktat--modus 'diktat)) (diktat--laeuft-meldung))
+   ((eq diktat--zustand 'aufnahme) (diktat-stop))
+   ((eq diktat--zustand 'startet) (message "diktat: Aufnahme startet gerade …"))
+   (t (message "diktat: Letzter Abschnitt wird noch erkannt …"))))
+
+;;;###autoload
+(defun diktat-stop ()
+  "Laufende Aufnahme beenden; was schon gesprochen ist, wird noch eingefügt."
+  (interactive)
+  (if (eq diktat--zustand 'aufnahme)
+      (diktat--senden '(:cmd "stop"))
+    (message "diktat: Keine Aufnahme aktiv")))
+
+;;;###autoload
+(defun diktat-datei-transkribieren (datei)
+  "Audiodatei DATEI erkennen lassen und den Text an Point einfügen.
+Fast jedes Format geht (der Dienst nutzt ffmpeg).  Lange Dateien werden
+an Sprechpausen geschnitten; die Abschnitte erscheinen nacheinander.
+Vorgeschlagen wird `diktat-sicherung-ordner', um eine gesicherte
+Diktat-Aufnahme z. B. mit einem anderen Modell neu zu erkennen."
+  (interactive
+   (progn
+     (when diktat--zustand
+       (user-error "diktat: Es läuft schon eine Sitzung"))
+     (list (read-file-name "Audiodatei: "
+                           (and (file-directory-p diktat-sicherung-ordner)
+                                (file-name-as-directory diktat-sicherung-ordner))
+                           nil t))))
+  (diktat--beginne 'datei (list :cmd "datei" :pfad (expand-file-name datei)))
+  (message "diktat: Erkenne %s …" (file-name-nondirectory datei)))
 
 ;;;###autoload
 (defun diktat-abbrechen ()
-  "Laufende Aufnahme oder Erkennung verwerfen; es wird nichts eingefügt."
+  "Laufende Aufnahme oder Erkennung verwerfen.
+Es wird nichts mehr eingefügt.  Im Diktatmodus bleiben schon eingefügte
+Abschnitte stehen (sie lassen sich mit `undo' einzeln entfernen)."
   (interactive)
   (if (not diktat--zustand)
       (message "diktat: Keine Aufnahme aktiv")
@@ -280,7 +360,9 @@ Mit \\[undo] im Zielpuffer lässt er sich wieder entfernen."
 (defvar-keymap diktat-befehle-map
   :doc "Tastenbelegung für diktat; an einen Präfix binden, z. B. C-c D."
   "p" #'diktat-ptt-toggle
+  "d" #'diktat-toggle
   "k" #'diktat-abbrechen
+  "f" #'diktat-datei-transkribieren
   "s" #'diktat-status)
 
 ;;;; Mode-Line
@@ -288,7 +370,10 @@ Mit \\[undo] im Zielpuffer lässt er sich wieder entfernen."
 (defun diktat--anzeige ()
   "Text für die Mode-Line je nach Zustand."
   (pcase diktat--zustand
-    ((or 'startet 'aufnahme) (propertize " ●Aufnahme " 'face 'error))
+    ((or 'startet 'aufnahme)
+     (if (eq diktat--modus 'diktat)
+         (propertize " ●Diktat " 'face 'error)
+       (propertize " ●Aufnahme " 'face 'error)))
     ('erkenne (propertize " …erkenne " 'face 'warning))
     (_ "")))
 

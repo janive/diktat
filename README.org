@@ -11,7 +11,8 @@ Hintergrund und Planung: [[file:diktat-konzept.org][diktat-konzept.org]]. Modell
 * Aufbau
 
 - =diktatd= :: Python-Dienst (systemd-User-Dienst). Nimmt mit =pw-record= auf,
-  normalisiert den Pegel, erkennt den Text. Hält das Modell im Speicher.
+  normalisiert den Pegel, erkennt den Text. Hält das Modell im Speicher. Im
+  Diktatmodus schneidet Silero-VAD den Audiostrom an Sprechpausen.
 - =diktat.el= :: Emacs-Modul. Schickt Befehle über den Unix-Socket
   =$XDG_RUNTIME_DIR/diktat.sock= und fügt den erkannten Text ein.
 
@@ -24,7 +25,7 @@ sich nach 30 Minuten Leerlauf wieder.
 Einmalig die Systempakete:
 
 #+begin_src sh
-sudo apt install python3-venv pipewire-bin
+sudo apt install python3-venv pipewire-bin ffmpeg
 #+end_src
 
 Dann im Repo:
@@ -35,8 +36,8 @@ Dann im Repo:
 
 Das Skript
 - legt das venv unter =~/.local/share/diktat/venv= an,
-- lädt das Parakeet-Modell (ca. 670 MB, mit SHA-256-Prüfung) nach
-  =~/.local/share/diktat/modelle/=,
+- lädt das Parakeet-Modell (ca. 670 MB) und Silero-VAD (2 MB), beide mit
+  SHA-256-Prüfung, nach =~/.local/share/diktat/modelle/=,
 - kopiert =config.example.toml= nach =~/.config/diktat/config.toml= (nur
   wenn dort noch keine Datei liegt),
 - installiert =diktatd.socket= und =diktatd.service= als User-Units und
@@ -67,17 +68,42 @@ org-download (=C-c d p=, =C-c d s=) belegt; =C-c D= ist frei.
 
 * Bedienung
 
-| Taste     | Befehl              | Wirkung                                   |
-|-----------+---------------------+-------------------------------------------|
-| =C-c D p= | =diktat-ptt-toggle= | Aufnahme starten; nochmal: stoppen, Text einfügen |
-| =C-c D k= | =diktat-abbrechen=  | Aufnahme verwerfen, nichts einfügen       |
-| =C-c D s= | =diktat-status=     | Zustand des Dienstes anzeigen             |
+| Taste     | Befehl                        | Wirkung                                         |
+|-----------+-------------------------------+-------------------------------------------------|
+| =C-c D p= | =diktat-ptt-toggle=           | Push-to-Talk: starten; nochmal: stoppen, einfügen |
+| =C-c D d= | =diktat-toggle=               | Fortlaufendes Diktat ein/aus                    |
+| =C-c D k= | =diktat-abbrechen=            | Aufnahme verwerfen                              |
+| =C-c D f= | =diktat-datei-transkribieren= | Audiodatei erkennen, Text an Point einfügen     |
+| =C-c D s= | =diktat-status=               | Zustand des Dienstes anzeigen                   |
 
 - Der Text erscheint dort, wo der Cursor beim Start stand – auch wenn man
   inzwischen in einem anderen Puffer ist.
 - Steht davor kein Leerzeichen und kein Zeilenanfang, wird eins eingefügt.
-- =undo= im Zielpuffer entfernt genau den eingefügten Text.
-- Mode-Line: =●Aufnahme= (rot) während der Aufnahme, =…erkenne= danach.
+- =undo= im Zielpuffer entfernt genau einen eingefügten Abschnitt.
+- Mode-Line: =●Aufnahme= bzw. =●Diktat= (rot) während der Aufnahme,
+  =…erkenne= danach.
+
+** Push-to-Talk und fortlaufendes Diktat
+
+- *Push-to-Talk* (=C-c D p=) :: für einen Satz oder Absatz. Der Text kommt
+  nach dem Stopp in einem Stück, meist nach 0,2–0,5 s.
+- *Diktat* (=C-c D d=) :: für längere Texte. Frei sprechen; nach jeder
+  Pause von 0,7 s erscheint der Abschnitt (ca. 0,5 s später), während man
+  weiterspricht. Ohne Pause wird spätestens nach 25 s geschnitten. Erneut
+  =C-c D d= beendet und fügt den letzten Abschnitt noch ein. =C-c D k=
+  verwirft nur, was noch nicht eingefügt ist.
+
+** Sicherung und Neuerkennen
+
+Jede Diktatsitzung landet in =~/.cache/diktat/JJJJ-MM-TT_HHMMSS/=:
+=aufnahme.wav= (komplett, nicht normalisiert) und =transkript.txt= (ein
+Abschnitt pro Zeile). Beides wird fortlaufend geschrieben; nach 14 Tagen
+löscht der Dienst die Sitzung. Die Ordner sind nur für den eigenen Benutzer
+lesbar.
+
+=C-c D f= schlägt diesen Ordner vor: so lässt sich eine Aufnahme später neu
+erkennen, z. B. nach dem Umstellen auf Whisper. Es geht aber auch jede andere
+Audiodatei (WAV, MP3, OGG …, umgerechnet mit ffmpeg).
 - Ist der Zielpuffer schreibgeschützt oder geschlossen, landet der Text im
   Kill-Ring.
 
@@ -112,6 +138,8 @@ Einfügen bekommen und verändert zurückgeben:
   noch da.
 - =dienst.backend= :: ="parakeet"= oder ="whisper"= (genauer, aber 6–8 s je
   Satz).
+- =diktat= :: Pausenlänge, Vorlauf, Höchstlänge eines Abschnitts.
+- =sicherung= :: Ordner, Aufbewahrung in Tagen, abschaltbar.
 - =normalisierung= :: Hochpass 60 Hz (entfernt Gleichanteil), Verstärkung
   auf −20 dBFS Sprachpegel, weicher Begrenzer bei −1 dBFS. Dasselbe
   Verfahren wie im Modellvergleich.

@@ -3,19 +3,22 @@
 Jede Nachricht ist ein JSON-Objekt in genau einer Zeile (UTF-8, Zeilenende \\n).
 
 Befehle (Emacs -> Dienst):
-  {"cmd": "start", "mode": "ptt"}
+  {"cmd": "start", "mode": "ptt"}          Push-to-Talk
+  {"cmd": "start", "mode": "diktat"}       fortlaufendes Diktat
+  {"cmd": "datei", "pfad": "/…/x.wav"}     Audiodatei transkribieren
   {"cmd": "stop"}
   {"cmd": "abbrechen"}
   {"cmd": "status"}
 
 Ereignisse (Dienst -> Emacs):
   {"event": "bereit", "backend": "..."}       nach dem Verbinden
-  {"event": "aufnahme", "geraet": "...", "hinweis": "..."}
+  {"event": "aufnahme", "modus": "...", "geraet": "...", "hinweis": "..."}
                                                Aufnahme läuft; »hinweis« nur,
                                                wenn auf das Standardgerät
                                                ausgewichen wurde
   {"event": "erkenne"}                         Aufnahme beendet, Erkennung läuft
-  {"event": "segment", "nr": 1, "text": "..."}
+  {"event": "segment", "nr": 1, "text": "..."}  im Diktat fortlaufend, nr zählt hoch
+  {"event": "hinweis", "meldung": "..."}      nur anzeigen, Sitzung läuft weiter
   {"event": "fertig"}                          Sitzung abgeschlossen
   {"event": "abgebrochen"}                     Sitzung verworfen, kein Text
   {"event": "status", "zustand": "...", ...}   Antwort auf "status"
@@ -26,8 +29,8 @@ Ereignisse (Dienst -> Emacs):
 
 import json
 
-BEFEHLE = {"start", "stop", "abbrechen", "status"}
-MODI = {"ptt"}  # "diktat" folgt in Stufe 2
+BEFEHLE = {"start", "stop", "abbrechen", "status", "datei"}
+MODI = {"ptt", "diktat"}
 
 
 class ProtokollFehler(Exception):

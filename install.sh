@@ -8,8 +8,8 @@
 #
 # Mehrfaches Ausführen ist unbedenklich: Vorhandenes wird geprüft, nicht neu
 # geladen. Systempakete (einmalig, mit sudo):
-#   sudo apt install python3-venv pipewire-bin
-#   für --mit-whisper/--mit-bench zusätzlich: cmake g++ git ffmpeg
+#   sudo apt install python3-venv pipewire-bin ffmpeg
+#   für --mit-whisper/--mit-bench zusätzlich: cmake g++ git
 
 set -euo pipefail
 
@@ -25,6 +25,7 @@ PARAKEET_REV=8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce
 WHISPER_REV=5359861c739e955e79d9a303bcbc70fb988958b1
 WHISPER_CPP_REV=45acbbae461c975622bdb6093176b6ddabd1b9ff
 ORUKEET_REV=55a984d46f68323301837194ce647c702f55facc
+SILERO_REV=3f6fc3744b9720716e2db68232fedb082c5d03dc
 
 MIT_WHISPER=0
 MIT_BENCH=0
@@ -55,7 +56,7 @@ lade() {
 
 schritt "Voraussetzungen prüfen"
 fehlt=()
-for prog in python3 pw-record pw-dump curl sha256sum systemctl; do
+for prog in python3 pw-record pw-dump ffmpeg curl sha256sum systemctl; do
     command -v "$prog" >/dev/null || fehlt+=("$prog")
 done
 if (( MIT_WHISPER )); then
@@ -81,6 +82,11 @@ lade "$P/vocab.txt"                     "$Z/vocab.txt"                     d5854
 lade "$P/nemo128.onnx"                  "$Z/nemo128.onnx"                  a9fde1486ebfcc08f328d75ad4610c67835fea58c73ba57e3209a6f6cf019e9f
 lade "$P/decoder_joint-model.int8.onnx" "$Z/decoder_joint-model.int8.onnx" eea7483ee3d1a30375daedc8ed83e3960c91b098812127a0d99d1c8977667a70
 lade "$P/encoder-model.int8.onnx"       "$Z/encoder-model.int8.onnx"       6139d2fa7e1b086097b277c7149725edbab89cc7c7ae64b23c741be4055aff09
+
+schritt "Silero-VAD für das fortlaufende Diktat (2 MB)"
+lade "https://huggingface.co/istupakov/silero-vad-onnx/resolve/$SILERO_REV/silero_vad.onnx" \
+     "$MODELLE/silero-vad/silero_vad.onnx" \
+     f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31
 
 if (( MIT_WHISPER )); then
     schritt "whisper.cpp bauen und Modell Whisper large-v3-turbo q8_0 (ca. 870 MB)"

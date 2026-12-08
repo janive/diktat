@@ -237,6 +237,7 @@ Befehle von Emacs:
 #+begin_src json
 {"cmd": "start", "mode": "ptt"}
 {"cmd": "start", "mode": "diktat"}
+{"cmd": "datei", "pfad": "/pfad/zur/aufnahme.wav"}
 {"cmd": "stop"}
 {"cmd": "abbrechen"}
 {"cmd": "status"}
@@ -251,6 +252,7 @@ Ereignisse vom Dienst:
 {"event": "segment", "nr": 3, "text": "Heute geht es um Sway."}
 {"event": "fertig"}
 {"event": "abgebrochen"}
+{"event": "hinweis", "meldung": "Mikrofon liefert nur Stille …"}
 {"event": "status", "zustand": "bereit", "backend": "parakeet", "modell_geladen": true, "geraet": "HyperX Cloud III"}
 {"event": "fehler", "meldung": "Kein Mikrofon gefunden"}
 #+end_src
@@ -319,17 +321,18 @@ für später vorgesehen, nicht Teil von Stufe 1.
 - Gesprochene Formatierung: "neuer Absatz", "neue Zeile".
 - Sway-Bindings für echtes Gedrückthalten.
 
-* Tastenbelegung (Vorschlag)
+* Tastenbelegung
+
+Festgelegt 2026-12-08. =C-c d= war durch org-download belegt (=C-c d p=,
+=C-c d s=), daher =C-c D= als Präfix (=diktat-befehle-map=).
 
 | Taste       | Befehl                        |
 |-------------+-------------------------------|
-| =C-c d p=   | =diktat-ptt-toggle=           |
-| =C-c d d=   | =diktat-toggle= (Diktatmodus) |
-| =C-c d k=   | =diktat-abbrechen=            |
-| =C-c d f=   | =diktat-datei-transkribieren= |
-
-Vor dem Festlegen in der bestehenden Emacs-Konfiguration auf Konflikte
-prüfen.
+| =C-c D p=   | =diktat-ptt-toggle=           |
+| =C-c D d=   | =diktat-toggle= (Diktatmodus) |
+| =C-c D k=   | =diktat-abbrechen=            |
+| =C-c D f=   | =diktat-datei-transkribieren= |
+| =C-c D s=   | =diktat-status=               |
 
 * Repository und Einbindung
 
@@ -342,10 +345,12 @@ diktat/
 ├── README.org            Installation, Bedienung, Konfiguration
 ├── diktat.el             Emacs-Modul
 ├── diktatd/              Python-Dienst
-│   ├── __main__.py
-│   ├── audio.py          pw-record, Puffer
-│   ├── vad.py            Silero
-│   ├── backends.py       onnx-asr, sherpa-onnx, whisper.cpp
+│   ├── __main__.py       Socket, Sitzungen (PTT, Diktat, Datei)
+│   ├── audio.py          pw-record, Gerätewahl, Normalisierung
+│   ├── vad.py            Silero, Segmentierer
+│   ├── backends.py       onnx-asr (Parakeet), whisper.cpp
+│   ├── sicherung.py      WAV + Transkript je Diktatsitzung
+│   ├── konfig.py
 │   └── protokoll.py
 ├── bench/vergleich.py    Stufe 0
 ├── systemd/              diktatd.service, diktatd.socket
@@ -390,9 +395,7 @@ den Dienst mit Testaufnahme; Sprechtest mit echter Stimme steht aus):
 
 - +Welches Modell gewinnt Stufe 0?+ Parakeet v3 INT8 (entschieden
   2026-12-08).
-- Tastenbelegung endgültig festlegen. =C-c d p= und =C-c d s= sind in der
-  Emacs-Konfiguration durch org-download belegt; Vorschlag: =C-c D= als
-  Präfix (frei), =diktat-befehle-map= liegt bereit.
+- +Tastenbelegung endgültig festlegen.+ =C-c D= (2026-12-08).
 - Mikrofon: eingebautes ThinkPad-Mikrofon oder Headset (Jabra Evolve2 75)?
   Beides im Benchmark testen; Gerätewahl in der Konfiguration ermöglichen.
 
