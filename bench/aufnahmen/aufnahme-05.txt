@@ -1,0 +1,1 @@
+In Org-mode lege ich mir ein Capture-Template an, das neue Notizen direkt in die inbox.org schreibt. Danach verschiebe ich sie per Refile an die richtige Stelle.

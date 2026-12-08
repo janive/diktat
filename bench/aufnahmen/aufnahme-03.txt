@@ -1,0 +1,1 @@
+Am 19. November habe ich Jupiter wieder auf Debian 13 umgestellt. Der Laptop hat 32 Gigabyte RAM und eine SSD mit einem Terabyte.

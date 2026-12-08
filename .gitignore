@@ -1,0 +1,21 @@
+# Aufnahmen (private Stimme) – nicht ins Repo
+bench/aufnahmen/*.wav
+
+# Zwischenergebnisse des Benchmarks (normalisierte Audiodateien, Rohdaten)
+bench/cache/
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Modelle und Caches (liegen unter ~/.local/share/diktat, hier nur zur Sicherheit)
+modelle/
+models/
+*.onnx
+*.onnx.data
+*.bin
+*.gguf
+*.tar.bz2
+.cache/

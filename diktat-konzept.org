@@ -1,0 +1,389 @@
+#+TITLE: diktat – lokale Spracherkennung in Emacs
+#+AUTHOR: Jan Iversen
+#+DATE: 2026-12-08
+#+LANGUAGE: de
+#+STARTUP: overview
+
+* Zweck dieses Dokuments
+
+Konzept und Arbeitsauftrag für Claude Code. Ziel ist ein kleines, vollständig
+lokales Diktiersystem für Emacs auf Jupiter (ThinkPad T14 Gen 5 AMD, Ryzen 7
+PRO 8840U, 32 GB RAM, Debian 13, Sway/Wayland, PipeWire). Keine NVIDIA-GPU,
+daher reine CPU-Inferenz.
+
+Vorbild ist das Setup von Sacha Chua (whisper.el-Fork, Silero-VAD,
+Orukeet-Server). Übernommen wird nur das Prinzip, nicht ihr Code: ein
+lokaler Dienst hält das Modell im Speicher, Emacs schickt Aufträge und fügt
+den erkannten Text ein.
+
+* Ziele
+
+- Deutsch diktieren, mit automatischer Zeichensetzung und Großschreibung.
+- Zwei Modi:
+  - *Push-to-Talk*: einen Satz oder Absatz sprechen, Text erscheint danach an
+    der Cursorposition.
+  - *Fortlaufendes Diktat*: längere Texte (z. B. Blogartikel) frei sprechen;
+    der Text erscheint segmentweise an Sprechpausen, während weiter
+    gesprochen wird. Überarbeitung erfolgt anschließend von Hand.
+- Alles läuft lokal. Kein Audio und kein Text verlässt den Rechner. Einzige
+  Netzwerkverbindung ist der einmalige Modell-Download von Hugging Face.
+- Das Emacs-Modul ist klein, gut kommentiert und für jemanden mit
+  Elisp-Grundkenntnissen nachvollziehbar.
+
+* Nicht-Ziele (vorerst)
+
+- Diktat außerhalb von Emacs (Firefox, Element …).
+- Sprachbefehle zur Steuerung von Emacs (à la phony.el).
+- GPU-Beschleunigung.
+- Echtes Token-Streaming während eines Satzes.
+
+* Architektur im Überblick
+
+#+begin_example
+ ┌──────────────────────── Emacs ─────────────────────────┐
+ │ diktat.el                                              │
+ │  - Befehle: diktat-ptt-toggle, diktat-toggle,          │
+ │    diktat-abbrechen                                    │
+ │  - fügt Text an einem Marker ein                       │
+ │  - Mode-Line-Anzeige                                   │
+ └────────────▲──────────────────────┬────────────────────┘
+              │ JSON-Zeilen          │ JSON-Zeilen
+              │ (Ereignisse)         │ (Befehle)
+              │   Unix-Socket $XDG_RUNTIME_DIR/diktat.sock
+ ┌────────────┴──────────────────────▼────────────────────┐
+ │ diktatd (Python, systemd-User-Dienst)                  │
+ │  - Aufnahme: pw-record, 16 kHz mono s16                │
+ │  - VAD: Silero (nur im Diktatmodus)                    │
+ │  - ASR: austauschbares Backend, Modell bleibt im RAM   │
+ │  - Sicherung: Audio + Transkript pro Sitzung           │
+ └────────────────────────────────────────────────────────┘
+#+end_example
+
+Begründung der wichtigsten Entscheidungen:
+
+- *Aufnahme im Dienst, nicht in Emacs*: Rohes Audio in Elisp zu verarbeiten
+  ist unhandlich. Der Dienst nimmt selbst auf, schneidet und erkennt; Emacs
+  bekommt nur fertigen Text.
+- *Unix-Socket statt TCP*: kein offener Port, auch nicht auf localhost.
+  Socket-Rechte 0600. Passt zur Vorgabe, dass Emacs-Daten nicht exponiert
+  werden.
+- *Modell bleibt im Speicher*: Laden dauert Sekunden, Erkennen eines Satzes
+  nur Bruchteile davon.
+- *Austauschbares Backend*: Welches Modell gewinnt, entscheidet der
+  Vergleichstest (Stufe 0).
+
+* Stufe 0 – Modellvergleich mit eigener Stimme
+
+Bevor gebaut wird, ein kleiner Benchmark, weil für Orukeet keine
+deutschen Einzelwerte veröffentlicht sind.
+
+** Kandidaten
+
+| Modell                         | Laufzeit                  | Bemerkung                           |
+|--------------------------------+---------------------------+-------------------------------------|
+| Parakeet TDT 0.6B v3, INT8     | onnx-asr                  | Favorit, 25 Sprachen inkl. Deutsch  |
+| Orukeet r3, ONNX INT8          | sherpa-onnx               | Fine-Tune von Parakeet v3 (Sacha)   |
+| Whisper large-v3-turbo         | whisper.cpp (CPU, ggf. q5) | Referenz, stark auf Deutsch, langsamer |
+
+** Ablauf
+
+1. Jan nimmt 8–10 typische Aufnahmen auf (=pw-record=, 16 kHz mono WAV),
+   gemischt: kurze Sätze, ein längerer Absatz im Blog-Stil, Fachbegriffe
+   (Emacs, Org-mode, Debian, Sway, Synology …), Eigennamen.
+2. Optional legt er zu jeder Aufnahme eine =.txt= mit dem korrekten Text ab.
+3. Skript =bench/vergleich.py= transkribiert alle Aufnahmen mit allen
+   Kandidaten und erzeugt eine Org-Tabelle mit:
+   - Transkript je Modell
+   - Rechenzeit und Echtzeitfaktor
+   - Wortfehlerrate, falls Referenztext vorhanden
+   - Spitzen-RAM je Modell
+4. Jan entscheidet nach Lesen der Ergebnisse. Der Gewinner wird
+   Standard-Backend; die anderen bleiben per Konfiguration wählbar.
+
+** Ergebnis (2026-12-08)
+
+Details in =bench/ergebnisse.org=. Entscheidung: *Parakeet TDT 0.6B v3
+INT8 (onnx-asr)* wird Standard-Backend.
+
+| Modell          | WER norm | WER roh | Erkennung je Aufnahme | RAM      |
+|-----------------+----------+---------+-----------------------+----------|
+| Parakeet v3     | 8,4 %    | 11,6 %  | 0,2–0,7 s             | 1,5 GiB  |
+| Orukeet r3      | 10,1 %   | 13,4 %  | 0,1–0,7 s             | 1,3 GiB  |
+| Whisper turbo   | 4,9 %    | 8,1 %   | 6–8 s                 | 1,1 GiB  |
+
+- Whisper ist am genauesten, braucht aber auch für kurze Sätze 6–8 s
+  (30-s-Fenster) und verfehlt damit das 1,5-s-Kriterium für Push-to-Talk.
+  Bleibt als wählbares Backend, z. B. für Dateien und Neuerkennung von
+  Sicherungen.
+- Orukeet ist auf Deutsch schlechter als Parakeet und entfällt.
+- Wiederkehrende Fehler aller Modelle (kanshi, fuzzel, mako, Btrfs, Sacha,
+  Emacs) gehören in die Korrekturliste (Stufe 3).
+- Tatsächliche Aufnahmegeräte: 01–10a HyperX Cloud III (125 %), 10b
+  ThinkPad-Mikrofon (100 %). Nach Normalisierung kein Nachteil für 10b.
+
+** Hinweise für das Vergleichsskript
+
+- Vor der Berechnung der Wortfehlerrate Text normalisieren:
+  Kleinschreibung, Satzzeichen entfernen, Zahlen vereinheitlichen
+  ("19." / "neunzehnten", "32" / "zweiunddreißig"). Sonst zählen
+  Schreibvarianten als Fehler.
+- Zusätzlich eine zweite Fehlerrate *mit* Groß-/Kleinschreibung und
+  Satzzeichen ausgeben – für Blogtexte zählt auch, ob die Zeichensetzung
+  stimmt.
+- Aufnahmen und Referenztexte liegen unter =bench/aufnahmen/= als
+  =aufnahme-NN.wav= und =aufnahme-NN.txt=. Die Referenztexte sind die
+  Testtexte unten, wortgleich. Claude Code legt die =.txt=-Dateien aus
+  diesem Dokument an.
+- Die Aufnahmen gehören nicht ins öffentliche Repo (=.gitignore=).
+
+** Aufnahme
+
+#+begin_src sh
+mkdir -p ~/git/diktat/bench/aufnahmen && cd ~/git/diktat/bench/aufnahmen
+pw-record --rate 16000 --channels 1 --format s16 aufnahme-01.wav
+# sprechen, dann Strg+C
+#+end_src
+
+Natürlich sprechen, wie beim späteren Diktieren. Satzzeichen nicht
+mitsprechen. Texte 01 bis 09 mit dem eingebauten Mikrofon aufnehmen.
+
+** Testtexte
+
+*** 01 – kurzer Satz
+Heute habe ich endlich Sway auf meinem ThinkPad eingerichtet.
+
+*** 02 – Frage
+Warum stürzt Bambu Studio eigentlich immer genau dann ab, wenn der Druck
+fast fertig ist?
+
+*** 03 – Zahlen und Datum
+Am 19. November habe ich Jupiter wieder auf Debian 13 umgestellt. Der
+Laptop hat 32 Gigabyte RAM und eine SSD mit einem Terabyte.
+
+*** 04 – englische Tool-Namen
+Waybar, fuzzel und kanshi laufen schon, nur die Benachrichtigungen über
+mako muss ich noch anpassen.
+
+*** 05 – Emacs-Begriffe
+In Org-mode lege ich mir ein Capture-Template an, das neue Notizen direkt
+in die inbox.org schreibt. Danach verschiebe ich sie per Refile an die
+richtige Stelle.
+
+*** 06 – Eigennamen und Abkürzungen
+Die Datensicherung läuft per Hyper Backup von der großen Synology auf die
+zweite NAS. Zusätzlich gibt es Btrfs-Snapshots und einen Sync zu Google
+Drive.
+
+*** 07 – lange deutsche Komposita
+Die Bildschirmhelligkeitssteuerung, die Tastaturbeleuchtung und die
+Energiesparfunktionen funktionieren unter Wayland inzwischen problemlos.
+
+*** 08 – Blog-Absatz, sachlich (ca. 45 Sekunden)
+Seit ein paar Wochen bin ich wieder bei Emacs gelandet. Eigentlich hatte
+ich mich im Sommer ja verabschiedet, aber irgendwie lässt mich dieser alte
+Freund nicht los. Diesmal möchte ich etwas ausprobieren, das ich bei Sacha
+Chua gesehen habe: Texte nicht tippen, sondern diktieren. Die
+Spracherkennung läuft dabei komplett lokal auf meinem Laptop, ohne Cloud
+und ohne Grafikkarte. Das Modell heißt Parakeet und kommt von NVIDIA. Ob
+es mit meinem norddeutschen Genuschel klarkommt, wird sich zeigen.
+
+*** 09 – Blog-Absatz, locker (ca. 45 Sekunden)
+Ich gebe es zu: Mit dem Distro-Hopping hatte ich in diesem Herbst ein
+kleines Problem. Tumbleweed, Fedora, Ubuntu, LMDE und wieder zurück zu
+Debian. Meine Freundin hat irgendwann aufgehört zu fragen, welches Linux
+gerade läuft. Inzwischen bin ich aber angekommen. Debian ist ruhig, die
+Updates laufen nebenbei durch, und mit Sway habe ich endlich einen
+Desktop, der genau das macht, was ich will. Mal sehen, wie lange dieser
+Vorsatz hält.
+
+*** 10 – Wiederholung unter anderen Bedingungen
+Text 08 noch zweimal aufnehmen, mit eigener Referenzdatei (Text wie 08):
+
+- =aufnahme-10a.wav=: etwas schneller als gewohnt, eingebautes Mikrofon
+- =aufnahme-10b.wav=: normales Tempo, Jabra Evolve2 75
+
+* Stufe 1 – Dienst und Push-to-Talk
+
+** Dienst =diktatd=
+
+- Python 3.13 (Debian 13), eigenes venv unter =~/.local/share/diktat/venv=.
+- Start als systemd-User-Dienst =diktatd.service=; lädt das Modell beim Start.
+  - Sollte: Socket-Aktivierung (=diktatd.socket=), damit der Dienst erst beim
+    ersten Gebrauch startet, und Beenden nach einer einstellbaren Leerlaufzeit
+    (Standard 30 min) – schont Akku und RAM.
+- Aufnahme über =pw-record --rate 16000 --channels 1 --format s16 -=
+  (stdout); keine PortAudio-Abhängigkeit.
+- Aufnahmegerät fest wählbar in der Konfiguration (an =pw-record --target=
+  übergeben), Standard: HyperX Cloud III (USB). Nicht vom jeweils
+  eingestellten PipeWire-Standardgerät abhängig.
+- Pegel normalisieren vor der Erkennung: zuerst Gleichanteil entfernen
+  (Hochpass), dann auf einen festen Sprachpegel verstärken, Spitzen
+  begrenzen. Gleiches Verfahren wie im Benchmark (Stufe 0), damit dessen
+  Ergebnisse übertragbar sind.
+- Konfiguration in =~/.config/diktat/config.toml= (Backend, Modell,
+  Aufnahmegerät, VAD-Parameter, Sicherung, Leerlaufzeit).
+- Logging ins Journal.
+
+** Protokoll (JSON, eine Nachricht pro Zeile)
+
+Befehle von Emacs:
+
+#+begin_src json
+{"cmd": "start", "mode": "ptt"}
+{"cmd": "start", "mode": "diktat"}
+{"cmd": "stop"}
+{"cmd": "abbrechen"}
+{"cmd": "status"}
+#+end_src
+
+Ereignisse vom Dienst:
+
+#+begin_src json
+{"event": "bereit", "backend": "parakeet-v3-int8"}
+{"event": "aufnahme"}
+{"event": "erkenne"}
+{"event": "segment", "nr": 3, "text": "Heute geht es um Sway."}
+{"event": "fertig"}
+{"event": "fehler", "meldung": "Kein Mikrofon gefunden"}
+#+end_src
+
+Im PTT-Modus kommt nach =stop= genau ein =segment=, dann =fertig=.
+
+** Emacs-Modul =diktat.el=, Teil 1
+
+- Verbindung per =make-network-process= mit =:family 'local=.
+- =diktat-ptt-toggle=: erster Aufruf startet die Aufnahme, zweiter stoppt.
+  Beim Start wird ein Marker an der Cursorposition gesetzt; der Text landet
+  dort, auch wenn der Cursor inzwischen woanders steht oder der Puffer
+  gewechselt wurde.
+- =diktat-abbrechen=: verwirft die laufende Aufnahme.
+- Mode-Line-Anzeige (globaler Minor-Mode): z. B. =●Aufnahme=, =…erkenne=,
+  im Diktatmodus =●Diktat=.
+- Jedes eingefügte Segment ist eine eigene Undo-Gruppe; =undo= entfernt
+  genau das letzte Segment.
+- Leerzeichenlogik: vor einem Segment ein Leerzeichen einfügen, wenn das
+  Zeichen davor kein Leerraum und kein Zeilenanfang ist.
+- Nachbearbeitungs-Hook =diktat-text-functions= (Liste von Funktionen
+  Text → Text), zunächst leer; Einstiegspunkt für Stufe 3.
+- Klare Fehlermeldung, wenn der Dienst nicht läuft, mit Hinweis auf
+  =systemctl --user start diktatd=.
+- Mindestversion Emacs 30 (Debian 13); muss auch mit Emacs 31 laufen.
+- Kommentare und Docstrings auf Deutsch, ausführlich – das Modul soll beim
+  Elisp-Lernen lesbar sein. Keine externen Elisp-Pakete.
+
+** Hinweis zu Push-to-Talk
+
+Emacs kennt kein Loslassen von Tasten. "Push-to-Talk" ist in Emacs daher ein
+Umschalter (drücken = Start, nochmal drücken = Stopp). Echtes
+Gedrückthalten wäre optional über Sway möglich (=bindsym= beim Drücken,
+=bindsym --release= beim Loslassen, jeweils =emacsclient -e …=). Das ist
+für später vorgesehen, nicht Teil von Stufe 1.
+
+* Stufe 2 – Fortlaufendes Diktat
+
+- =diktat-toggle= startet bzw. beendet den Diktatmodus.
+- Der Dienst nimmt durchgehend auf; Silero-VAD erkennt Sprechpausen.
+- Segmentierung (Startwerte, in der Konfiguration einstellbar):
+  - Schnitt nach mindestens 700 ms Stille
+  - 300 ms Vorlauf vor Sprachbeginn mitnehmen
+  - harte Obergrenze 25 s pro Segment (Schnitt an der leisesten Stelle)
+  - Segmente unter 400 ms Sprache verwerfen
+- Segmente werden in einer Warteschlange nacheinander erkannt; Aufnahme läuft
+  währenddessen weiter. Reihenfolge der Ausgabe = Reihenfolge der Aufnahme.
+- =diktat-stop= bzw. erneutes =diktat-toggle= verarbeitet noch das letzte
+  Segment und meldet dann =fertig=.
+- Sicherung pro Sitzung unter =~/.cache/diktat/JJJJ-MM-TT_HHMMSS/=:
+  komplette Aufnahme als WAV plus Transkript (=transkript.txt=).
+  Aufbewahrung 14 Tage, dann automatisch löschen. So geht bei einem
+  langen Blogdiktat nichts verloren, und die Aufnahme kann später mit einem
+  anderen Modell neu erkannt werden.
+- Befehl =diktat-datei-transkribieren=: WAV-Datei auswählen und Text in den
+  aktuellen Puffer einfügen (nutzt denselben Dienst).
+
+* Stufe 3 – Feinschliff (später)
+
+- Korrekturliste: einfache Ersetzungstabelle in
+  =~/.config/diktat/korrekturen.org= (Org-Tabelle "falsch | richtig"),
+  angewendet über =diktat-text-functions=. Befehl, um eine markierte
+  Fehlerkennung direkt als neuen Eintrag aufzunehmen.
+- Gesprochene Formatierung: "neuer Absatz", "neue Zeile".
+- Sway-Bindings für echtes Gedrückthalten.
+
+* Tastenbelegung (Vorschlag)
+
+| Taste       | Befehl                        |
+|-------------+-------------------------------|
+| =C-c d p=   | =diktat-ptt-toggle=           |
+| =C-c d d=   | =diktat-toggle= (Diktatmodus) |
+| =C-c d k=   | =diktat-abbrechen=            |
+| =C-c d f=   | =diktat-datei-transkribieren= |
+
+Vor dem Festlegen in der bestehenden Emacs-Konfiguration auf Konflikte
+prüfen.
+
+* Repository und Einbindung
+
+- Neues Repo =~/git/diktat= mit Remote auf der Synology NAS, später
+  zusätzlich GitHub (wie sway-config und emacs-config).
+- Struktur:
+
+#+begin_example
+diktat/
+├── README.org            Installation, Bedienung, Konfiguration
+├── diktat.el             Emacs-Modul
+├── diktatd/              Python-Dienst
+│   ├── __main__.py
+│   ├── audio.py          pw-record, Puffer
+│   ├── vad.py            Silero
+│   ├── backends.py       onnx-asr, sherpa-onnx, whisper.cpp
+│   └── protokoll.py
+├── bench/vergleich.py    Stufe 0
+├── systemd/              diktatd.service, diktatd.socket
+├── config.example.toml
+└── install.sh            venv, Abhängigkeiten, Modelle, systemd-Units
+#+end_example
+
+- Einbindung in die literate Emacs-Konfiguration über einen eigenen
+  Abschnitt mit =load-path= auf =~/git/diktat= und =require= – kein
+  Paketmanager nötig.
+- Modelle werden nicht ins Repo eingecheckt, sondern von =install.sh=
+  heruntergeladen (Lizenzen: Parakeet CC BY 4.0, Orukeet CC BY-SA 4.0).
+
+* Akzeptanzkriterien
+
+** Stufe 1
+- [ ] =systemctl --user start diktatd= startet ohne Fehler, Modell geladen.
+- [ ] Kein TCP-Port offen (=ss -tlnp= zeigt nichts von diktatd).
+- [ ] Ein 10-Sekunden-Satz erscheint spätestens 1,5 s nach dem Stopp im
+      Puffer.
+- [ ] Text landet am Startpunkt, auch nach Pufferwechsel während der
+      Aufnahme.
+- [ ] =undo= entfernt genau das eingefügte Segment.
+- [ ] Abbrechen fügt nichts ein.
+- [ ] Verständliche Meldung, wenn der Dienst nicht läuft.
+
+** Stufe 2
+- [ ] 10 Minuten freies Sprechen ohne Abbruch, Speicherverbrauch stabil.
+- [ ] Segmente erscheinen fortlaufend, in richtiger Reihenfolge, während
+      weiter gesprochen wird.
+- [ ] Kein Wort geht an Segmentgrenzen verloren (Stichprobe mit Aufnahme
+      aus der Sicherung).
+- [ ] Sicherung (WAV + Transkript) liegt nach Ende der Sitzung vor; alte
+      Sitzungen werden nach 14 Tagen gelöscht.
+
+* Offene Punkte
+
+- +Welches Modell gewinnt Stufe 0?+ Parakeet v3 INT8 (entschieden
+  2026-12-08).
+- Tastenbelegung endgültig festlegen.
+- Mikrofon: eingebautes ThinkPad-Mikrofon oder Headset (Jabra Evolve2 75)?
+  Beides im Benchmark testen; Gerätewahl in der Konfiguration ermöglichen.
+
+* Vorgehen für Claude Code
+
+1. Stufe 0 umsetzen, Jan die Aufnahmeanleitung geben, Ergebnisse als
+   Org-Tabelle vorlegen, Entscheidung abwarten.
+2. Stufe 1 umsetzen, Akzeptanzkriterien prüfen, README.org schreiben.
+3. Stufe 2 umsetzen, Akzeptanzkriterien prüfen, README.org ergänzen.
+4. Nach jeder Stufe committen und auf die NAS pushen.
+5. Vor einem späteren Push nach GitHub auf private Daten prüfen.

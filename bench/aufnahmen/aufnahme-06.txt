@@ -1,0 +1,1 @@
+Die Datensicherung läuft per Hyper Backup von der großen Synology auf die zweite NAS. Zusätzlich gibt es Btrfs-Snapshots und einen Sync zu Google Drive.

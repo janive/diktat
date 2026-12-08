@@ -1,0 +1,1 @@
+Die Bildschirmhelligkeitssteuerung, die Tastaturbeleuchtung und die Energiesparfunktionen funktionieren unter Wayland inzwischen problemlos.

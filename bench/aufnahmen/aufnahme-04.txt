@@ -1,0 +1,1 @@
+Waybar, fuzzel und kanshi laufen schon, nur die Benachrichtigungen über mako muss ich noch anpassen.
